@@ -103,3 +103,6 @@ web_modules/
 .wrangler/
 .dev.vars
 wrangler.toml
+
+# Claude
+CLAUDE.md
