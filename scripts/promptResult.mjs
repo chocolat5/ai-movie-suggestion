@@ -8,6 +8,10 @@ export function formatRun(run) {
   const sumTokens = (key) =>
     run.claudeCalls.reduce((sum, call) => sum + call[key], 0);
 
+  const movies = run.movies
+    .map((movie) => `${movie.title} (${movie.year})`)
+    .join(", ");
+
   const response = run.error
     ? [`error: ${run.error}`]
     : [
@@ -23,7 +27,7 @@ export function formatRun(run) {
     `${date}（${run.id}）`,
     "",
     "prompt:  ",
-    `**${run.input.text.trim().replace(/\s*\n\s*/g, " ")}**`,
+    `**${movies || run.input.movieIds.join(", ")}**`,
     "",
     "response:  ",
     ...response,

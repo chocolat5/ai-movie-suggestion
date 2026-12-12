@@ -12,6 +12,7 @@ export function createRunLog(
     startedAt: new Date().toISOString(),
     input,
     config,
+    movies: [],
     claudeCalls: [],
     searches: [],
     claudeOutput: null,

@@ -18,7 +18,6 @@ export async function enrichRecommendations(
         tmdbToken
       );
       searches.push({
-        phase: "enrich",
         query: rec.title,
         ok,
         count: tmdbResults.length,

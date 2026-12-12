@@ -4,10 +4,11 @@ import styled from "@emotion/styled";
 import type { FormEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { MoviePicker } from "@/components/models/MoviePicker";
 import { MailSend as MailSendIcon } from "@/components/ui/Icons";
 import { Loading } from "@/components/ui/Loading";
 import { MovieCard } from "@/components/ui/MovieCard";
-import type { AssistantMessage } from "@/types/types";
+import type { AssistantMessage, Movie } from "@/types/types";
 import { getChat } from "@/utils/api";
 
 const StyledLoading = styled.div`
@@ -39,24 +40,6 @@ const StyledForm = styled.form`
   background-color: var(--c-bg-alt);
   border: 2px solid var(--primary);
   border-radius: var(--radius-xl);
-`;
-
-const StyledTextarea = styled.textarea`
-  grid-column: 1 / -1;
-  resize: none;
-
-  &:focus {
-    outline: none;
-  }
-
-  &::placeholder {
-    color: var(--c-text-light);
-  }
-
-  &:disabled {
-    background-color: var(--c-bg-alt);
-    opacity: 0.5;
-  }
 `;
 
 const StyledButton = styled.button`
@@ -103,24 +86,21 @@ const StyledList = styled.div`
 
 export function ChatView() {
   const [result, setResult] = useState<AssistantMessage | null>(null);
+  const [selectedMovies, setSelectedMovies] = useState<Movie[]>([]);
   const targetRef = useRef<HTMLDivElement | null>(null);
   const browserLang = navigator.language;
 
   async function handleChat(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    // Read the form data
-    const form = e.currentTarget;
-    const formData = new FormData(form);
-    const userInput = formData.get("user-input") as string;
-
-    if (!userInput) return;
-
     // Add empty assistant message
     setResult({ role: "assistant", introText: "", isLoading: true });
 
     // sream and update the last message
-    const res = await getChat(userInput, browserLang);
+    const res = await getChat(
+      selectedMovies.map((movie) => movie.id),
+      browserLang
+    );
 
     flushSync(() => {
       setResult({
@@ -139,14 +119,15 @@ export function ChatView() {
     <>
       <StyledFormWrap>
         <StyledForm method="post" onSubmit={handleChat}>
-          <StyledTextarea
-            placeholder="e.g., Interstellar, Kokuho (2025) ..."
-            name="user-input"
-            rows={4}
-            required
+          <MoviePicker
+            selectedMovies={selectedMovies}
+            onChange={setSelectedMovies}
             disabled={result?.isLoading}
           />
-          <StyledButton aria-label="Send" disabled={result?.isLoading}>
+          <StyledButton
+            aria-label="Send"
+            disabled={result?.isLoading || selectedMovies.length === 0}
+          >
             <MailSendIcon />
           </StyledButton>
         </StyledForm>

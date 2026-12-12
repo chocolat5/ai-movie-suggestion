@@ -3,23 +3,27 @@ import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
-import { recommendationsTool } from "./tools/recommendations";
-import { searchMovieTool } from "./tools/searchMovie";
+import {
+  MAX_RECOMMENDATIONS,
+  MIN_RECOMMENDATIONS,
+  recommendationsTool,
+} from "./tools/recommendations";
 import type {
   AIRecommendation,
   Bindings,
   ChatRequest,
-  ClaudeCallLog,
   RunLog,
 } from "./types/types";
 import { enrichRecommendations } from "./utils/helpers";
 import { createRunLog, emitRunLog } from "./utils/runLog";
-import { searchMovies } from "./utils/tmdb";
+import { getMovieDetails, searchMovies } from "./utils/tmdb";
 
 // const model = "claude-sonnet-4-5";
 // const model = "claude-sonnet-4-0";
 const model = "claude-haiku-4-5";
-const maxTokens = 700;
+const maxTokens = 1500;
+// keep in sync with MAX_MOVIES in src/components/models/MoviePicker.tsx
+const MAX_MOVIES = 5;
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -55,13 +59,26 @@ app.get("/api/msg", async (c) => {
   );
 });
 
+app.get("/api/movies", async (c) => {
+  const query = c.req.query("query")?.trim();
+  if (!query) return c.json({ movies: [] });
+
+  const { ok, movies } = await searchMovies(query, c.env.TMDB_ACCESS_TOKEN);
+  if (!ok) return c.json({ error: "Could not search movies" }, 502);
+  return c.json({ movies });
+});
+
 app.post("/api/chat", async (c) => {
   const input = await c.req.json<ChatRequest>();
+  if (!isValidMovieIds(input.movieIds)) {
+    return c.json({ error: `Select 1 to ${MAX_MOVIES} movies` }, 400);
+  }
+
   const log = createRunLog(input, {
     model,
     maxTokens,
-    prompts: buildPrompts(input.browserLang),
-    tools: [searchMovieTool, recommendationsTool],
+    prompt: buildPrompt(input.browserLang),
+    tools: [recommendationsTool],
   });
   const startTime = Date.now();
 
@@ -78,159 +95,63 @@ app.post("/api/chat", async (c) => {
   }
 });
 
-function buildPrompts(browserLang: string): RunLog["config"]["prompts"] {
-  return {
-    validate: `You are a movie recommendation expert.
-          Today is ${new Date().toISOString().split("T")[0]}
-
-          WORKFLOW:
-          1. Validate movie titles with search_movie tool (supports any language)
-            - Check original_language field in results
-            - If multiple matches, use context to pick the right one
-          2. Analyze user's taste
-          3. Provide personalized recommendations
-
-          OUTPUT LANGUAGE:
-          - Respond in Japanese if:
-            - User input contains input contains Japanese punctuation (、・), OR
-            - Searched movies have original_language: "ja" OR
-            - ${browserLang === "ja" || browserLang === "ja-JP"}
-          - Otherwise: Match the user's input language
-
-          Your goal: Provide personalized movie recommendations based on validated movie data.
-          `,
-    recommend: `Based on the validated movies, provide 5 - 8 personalized recommendations in the same language as the user.
-
-        IMPORTANT: Do NOT include any movies that the user already mentioned in their input. Only recommend NEW movies they haven't seen or mentioned.`,
-  };
+function isValidMovieIds(movieIds: unknown) {
+  return (
+    Array.isArray(movieIds) &&
+    movieIds.length >= 1 &&
+    movieIds.length <= MAX_MOVIES &&
+    movieIds.every(Number.isInteger)
+  );
 }
 
-async function callClaude(
-  ai: Anthropic,
-  log: RunLog,
-  phase: ClaudeCallLog["phase"],
-  params: Anthropic.MessageCreateParamsNonStreaming
-) {
-  const startTime = Date.now();
-  const response = await ai.messages.create(params);
-  log.claudeCalls.push({
-    phase,
-    stopReason: response.stop_reason,
-    inputTokens: response.usage.input_tokens,
-    outputTokens: response.usage.output_tokens,
-    durationMs: Date.now() - startTime,
-  });
-  return response;
+function buildPrompt(browserLang: string) {
+  return `You are a movie recommendation expert.
+Today is ${new Date().toISOString().split("T")[0]}
+
+Analyze user's taste from the movies they selected, and provide ${MIN_RECOMMENDATIONS} - ${MAX_RECOMMENDATIONS} personalized recommendations.
+
+OUTPUT LANGUAGE:
+Respond in ${browserLang.startsWith("ja") ? "Japanese" : "English"}.
+
+IMPORTANT: Do NOT include any movies that the user selected. Only recommend NEW movies they haven't seen or mentioned.`;
 }
 
 async function recommendMovies(
   c: Context<{ Bindings: Bindings }>,
   log: RunLog
 ) {
+  try {
+    log.movies = await Promise.all(
+      log.input.movieIds.map((id) =>
+        getMovieDetails(id, c.env.TMDB_ACCESS_TOKEN)
+      )
+    );
+  } catch (err) {
+    console.error(err);
+    return c.json({ error: "Could not load the selected movies" }, 502);
+  }
+
   const ai = new Anthropic({
     apiKey: c.env.ANTHROPIC_API_KEY,
   });
-
-  const { prompts } = log.config;
-  const messages: Anthropic.MessageParam[] = [
-    { role: "user", content: log.input.text },
-  ];
-
-  let iteration = 0;
-  while (true) {
-    iteration++;
-
-    /**
-     * response の中身
-     *   {
-     *     "stop_reason": "tool_use" or "end_turn",
-     *       "content": [
-     *         { "type": "text", "text": "Let me search for those movies..." },
-     *         { "type": "tool_use", "id": "toolu_123", "name": "search_movie", "input": { "query": "Interstellar" } }
-     *       ]
-     *     }
-     */
-    const response = await callClaude(ai, log, "validate", {
-      model,
-      max_tokens: maxTokens,
-      tools: [searchMovieTool],
-      system: [
-        {
-          type: "text",
-          text: prompts.validate,
-        },
-      ],
-      messages: messages,
-    });
-
-    // get movies information using tool
-    if (response.stop_reason === "tool_use") {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const toolResults: any[] = await Promise.all(
-        response.content
-          .filter((block) => block.type === "tool_use")
-          .map(async (block) => {
-            const { query, year } = block.input as {
-              query: string;
-              year?: number;
-            };
-            const { ok, movies } = await searchMovies(
-              query,
-              c.env.TMDB_ACCESS_TOKEN,
-              year
-            );
-            log.searches.push({
-              phase: "validate",
-              query,
-              year,
-              ok,
-              count: movies.length,
-            });
-            return {
-              type: "tool_result",
-              tool_use_id: block.id,
-              content: JSON.stringify(movies),
-            };
-          })
-      );
-
-      // add assistant's response to messages
-      messages.push({ role: "assistant", content: response.content });
-
-      // add tool result to messages
-      messages.push({
-        role: "user",
-        content: toolResults,
-      });
-    } else {
-      console.log("Getting structured recommendations...");
-      break;
-    }
-
-    if (iteration > 10) {
-      return c.json({ error: "Too many iterations" }, 500);
-    }
-  }
-
-  // create response
-  const finalResponse = await callClaude(ai, log, "recommend", {
+  const startTime = Date.now();
+  const response = await ai.messages.create({
     model,
     max_tokens: maxTokens,
     tools: [recommendationsTool],
     tool_choice: { type: "tool", name: "movie_recommendations" },
-    system: [
-      {
-        type: "text",
-        text: prompts.recommend,
-      },
-    ],
-    messages,
+    system: log.config.prompt,
+    messages: [{ role: "user", content: JSON.stringify(log.movies) }],
+  });
+  log.claudeCalls.push({
+    stopReason: response.stop_reason,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+    durationMs: Date.now() - startTime,
   });
 
   // extract the tool input as structured JSON
-  const toolUse = finalResponse.content.find(
-    (block) => block.type === "tool_use"
-  );
+  const toolUse = response.content.find((block) => block.type === "tool_use");
   if (toolUse && toolUse.type === "tool_use") {
     log.claudeOutput = toolUse.input;
     const aiData = toolUse.input as {

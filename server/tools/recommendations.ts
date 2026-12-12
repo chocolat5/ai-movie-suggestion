@@ -1,3 +1,7 @@
+// used by both the prompt and the tool schema
+export const MIN_RECOMMENDATIONS = 4;
+export const MAX_RECOMMENDATIONS = 6;
+
 export const recommendationsTool = {
   name: "movie_recommendations",
   description: "Provide movie recommendations based on user's taste",
@@ -29,8 +33,8 @@ export const recommendationsTool = {
           },
           required: ["title", "year", "reason", "matchPercentage"],
         },
-        minItems: 4,
-        maxItems: 6,
+        minItems: MIN_RECOMMENDATIONS,
+        maxItems: MAX_RECOMMENDATIONS,
       },
     },
     required: ["recommendations", "introText"],

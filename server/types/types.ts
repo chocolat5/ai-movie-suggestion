@@ -6,10 +6,31 @@ export type Bindings = {
 export interface Movie {
   id: number;
   title: string;
+  originalTitle: string;
   year: number;
-  posterPath: string;
+  posterPath: string | null;
   originalLanguage: string;
   genres: string[];
+}
+
+/**
+ * what Claude is told about each movie the user selected
+ */
+export interface MovieDetails {
+  id: number;
+  title: string;
+  originalTitle: string;
+  year: number;
+  originalLanguage: string;
+  genres: string[];
+  overview: string;
+  keywords: string[];
+  directors: string[];
+  cast: string[];
+  voteAverage: number;
+  voteCount: number;
+  /** premiere screenings, mostly film festivals */
+  premieres: string[];
 }
 
 /**
@@ -30,7 +51,7 @@ export interface Recommendation {
   id: number;
   title: string;
   year: number;
-  posterPath: string;
+  posterPath: string | null;
   genres: string[];
   reason: string;
   matchPercentage: number;
@@ -38,7 +59,7 @@ export interface Recommendation {
 }
 
 export interface ChatRequest {
-  text: string;
+  movieIds: number[];
   browserLang: string;
 }
 
@@ -51,15 +72,12 @@ export interface MovieSearchResult {
 }
 
 export interface SearchLog {
-  phase: "validate" | "enrich";
   query: string;
-  year?: number;
   ok: boolean;
   count: number;
 }
 
 export interface ClaudeCallLog {
-  phase: "validate" | "recommend";
   stopReason: string | null;
   inputTokens: number;
   outputTokens: number;
@@ -76,9 +94,10 @@ export interface RunLog {
   config: {
     model: string;
     maxTokens: number;
-    prompts: { validate: string; recommend: string };
+    prompt: string;
     tools: unknown[];
   };
+  movies: MovieDetails[];
   claudeCalls: ClaudeCallLog[];
   searches: SearchLog[];
   claudeOutput: unknown;
