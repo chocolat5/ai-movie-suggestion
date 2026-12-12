@@ -25,20 +25,21 @@ git clone git@github.com:<YOUR_ID>/ai-movie-suggestion.git <PROJECT_NAME>
 # Move to the appropriate directory
 cd <PROJECT_NAME>
 
-# Install npm package
-npm install
+# Install packages
+pnpm install
 
 # Run the project and see http://localhost:5173/
 ## run frontend locally
-npm run dev
+pnpm dev
 
 ## run backend locally
-npm run dev:api
+pnpm dev:api
 ```
 
 ## What You Need
 
 - Node.js (Vite requires Node.js version 20.19+, 22.12+)
+- pnpm
 - [Anthropic API key](https://console.anthropic.com/)
 - [TMDB Access Token](https://developer.themoviedb.org/docs/getting-started)
 
