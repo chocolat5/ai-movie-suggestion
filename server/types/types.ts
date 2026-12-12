@@ -41,3 +41,48 @@ export interface ChatRequest {
   text: string;
   browserLang: string;
 }
+
+/**
+ * ok: false = TMDB could not be searched (movies is empty in that case too)
+ */
+export interface MovieSearchResult {
+  ok: boolean;
+  movies: Movie[];
+}
+
+export interface SearchLog {
+  phase: "validate" | "enrich";
+  query: string;
+  year?: number;
+  ok: boolean;
+  count: number;
+}
+
+export interface ClaudeCallLog {
+  phase: "validate" | "recommend";
+  stopReason: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  durationMs: number;
+}
+
+/**
+ * one record per /api/chat request
+ */
+export interface RunLog {
+  id: string;
+  startedAt: string;
+  input: ChatRequest;
+  config: {
+    model: string;
+    maxTokens: number;
+    prompts: { validate: string; recommend: string };
+    tools: unknown[];
+  };
+  claudeCalls: ClaudeCallLog[];
+  searches: SearchLog[];
+  claudeOutput: unknown;
+  cards: Recommendation[] | null;
+  error: string | null;
+  durationMs: number;
+}

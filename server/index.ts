@@ -1,11 +1,19 @@
 import Anthropic from "@anthropic-ai/sdk";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
 import { recommendationsTool } from "./tools/recommendations";
 import { searchMovieTool } from "./tools/searchMovie";
-import type { AIRecommendation, Bindings, ChatRequest } from "./types/types";
+import type {
+  AIRecommendation,
+  Bindings,
+  ChatRequest,
+  ClaudeCallLog,
+  RunLog,
+} from "./types/types";
 import { enrichRecommendations } from "./utils/helpers";
+import { createRunLog, emitRunLog } from "./utils/runLog";
 import { searchMovies } from "./utils/tmdb";
 
 // const model = "claude-sonnet-4-5";
@@ -48,35 +56,31 @@ app.get("/api/msg", async (c) => {
 });
 
 app.post("/api/chat", async (c) => {
-  const ai = new Anthropic({
-    apiKey: c.env.ANTHROPIC_API_KEY,
+  const input = await c.req.json<ChatRequest>();
+  const log = createRunLog(input, {
+    model,
+    maxTokens,
+    prompts: buildPrompts(input.browserLang),
+    tools: [searchMovieTool, recommendationsTool],
   });
+  const startTime = Date.now();
 
-  const { text, browserLang } = await c.req.json<ChatRequest>();
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: text }];
+  try {
+    const res = await recommendMovies(c, log);
+    if (!res.ok) log.error = await res.clone().text();
+    return res;
+  } catch (err) {
+    log.error = String(err);
+    throw err;
+  } finally {
+    log.durationMs = Date.now() - startTime;
+    emitRunLog(log);
+  }
+});
 
-  let iteration = 0;
-  while (true) {
-    iteration++;
-
-    /**
-     * response の中身
-     *   {
-     *     "stop_reason": "tool_use" or "end_turn",
-     *       "content": [
-     *         { "type": "text", "text": "Let me search for those movies..." },
-     *         { "type": "tool_use", "id": "toolu_123", "name": "search_movie", "input": { "query": "Interstellar" } }
-     *       ]
-     *     }
-     */
-    const response = await ai.messages.create({
-      model,
-      max_tokens: maxTokens,
-      tools: [searchMovieTool],
-      system: [
-        {
-          type: "text",
-          text: `You are a movie recommendation expert.
+function buildPrompts(browserLang: string): RunLog["config"]["prompts"] {
+  return {
+    validate: `You are a movie recommendation expert.
           Today is ${new Date().toISOString().split("T")[0]}
 
           WORKFLOW:
@@ -95,6 +99,65 @@ app.post("/api/chat", async (c) => {
 
           Your goal: Provide personalized movie recommendations based on validated movie data.
           `,
+    recommend: `Based on the validated movies, provide 5 - 8 personalized recommendations in the same language as the user.
+
+        IMPORTANT: Do NOT include any movies that the user already mentioned in their input. Only recommend NEW movies they haven't seen or mentioned.`,
+  };
+}
+
+async function callClaude(
+  ai: Anthropic,
+  log: RunLog,
+  phase: ClaudeCallLog["phase"],
+  params: Anthropic.MessageCreateParamsNonStreaming
+) {
+  const startTime = Date.now();
+  const response = await ai.messages.create(params);
+  log.claudeCalls.push({
+    phase,
+    stopReason: response.stop_reason,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+    durationMs: Date.now() - startTime,
+  });
+  return response;
+}
+
+async function recommendMovies(
+  c: Context<{ Bindings: Bindings }>,
+  log: RunLog
+) {
+  const ai = new Anthropic({
+    apiKey: c.env.ANTHROPIC_API_KEY,
+  });
+
+  const { prompts } = log.config;
+  const messages: Anthropic.MessageParam[] = [
+    { role: "user", content: log.input.text },
+  ];
+
+  let iteration = 0;
+  while (true) {
+    iteration++;
+
+    /**
+     * response の中身
+     *   {
+     *     "stop_reason": "tool_use" or "end_turn",
+     *       "content": [
+     *         { "type": "text", "text": "Let me search for those movies..." },
+     *         { "type": "tool_use", "id": "toolu_123", "name": "search_movie", "input": { "query": "Interstellar" } }
+     *       ]
+     *     }
+     */
+    const response = await callClaude(ai, log, "validate", {
+      model,
+      max_tokens: maxTokens,
+      tools: [searchMovieTool],
+      system: [
+        {
+          type: "text",
+          text: prompts.validate,
         },
       ],
       messages: messages,
@@ -111,15 +174,22 @@ app.post("/api/chat", async (c) => {
               query: string;
               year?: number;
             };
-            const movieResults = await searchMovies(
+            const { ok, movies } = await searchMovies(
               query,
               c.env.TMDB_ACCESS_TOKEN,
               year
             );
+            log.searches.push({
+              phase: "validate",
+              query,
+              year,
+              ok,
+              count: movies.length,
+            });
             return {
               type: "tool_result",
               tool_use_id: block.id,
-              content: JSON.stringify(movieResults),
+              content: JSON.stringify(movies),
             };
           })
       );
@@ -143,7 +213,7 @@ app.post("/api/chat", async (c) => {
   }
 
   // create response
-  const finalResponse = await ai.messages.create({
+  const finalResponse = await callClaude(ai, log, "recommend", {
     model,
     max_tokens: maxTokens,
     tools: [recommendationsTool],
@@ -151,9 +221,7 @@ app.post("/api/chat", async (c) => {
     system: [
       {
         type: "text",
-        text: `Based on the validated movies, provide 5 - 8 personalized recommendations in the same language as the user.
-
-        IMPORTANT: Do NOT include any movies that the user already mentioned in their input. Only recommend NEW movies they haven't seen or mentioned.`,
+        text: prompts.recommend,
       },
     ],
     messages,
@@ -164,6 +232,7 @@ app.post("/api/chat", async (c) => {
     (block) => block.type === "tool_use"
   );
   if (toolUse && toolUse.type === "tool_use") {
+    log.claudeOutput = toolUse.input;
     const aiData = toolUse.input as {
       introText: string;
       recommendations: AIRecommendation[];
@@ -184,17 +253,19 @@ app.post("/api/chat", async (c) => {
       );
     }
 
-    const recommendations = await enrichRecommendations(
+    const { cards, searches } = await enrichRecommendations(
       aiData.recommendations,
       c.env.TMDB_ACCESS_TOKEN
     );
+    log.searches.push(...searches);
+    log.cards = cards;
     return c.json({
       introText: aiData.introText,
-      recommendations,
+      recommendations: cards,
     });
   }
 
   return c.json({ error: "Failed to generate recommendations" }, 500);
-});
+}
 
 export default app;

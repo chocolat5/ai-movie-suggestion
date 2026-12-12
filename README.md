@@ -36,6 +36,8 @@ pnpm dev
 pnpm dev:api
 ```
 
+`pnpm dev:api` also saves a record of each recommendation request to `logs/runs.jsonl` (gitignored).
+
 ## What You Need
 
 - Node.js (Vite requires Node.js version 20.19+, 22.12+)

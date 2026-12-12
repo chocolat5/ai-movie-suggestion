@@ -1,14 +1,28 @@
-import type { AIRecommendation, Recommendation } from "../types/types";
+import type {
+  AIRecommendation,
+  Recommendation,
+  SearchLog,
+} from "../types/types";
 import { getTrailer, searchMovies } from "./tmdb";
 
 export async function enrichRecommendations(
   recommendations: AIRecommendation[],
   tmdbToken: string
-): Promise<Recommendation[]> {
-  const enriched = await Promise.all(
+): Promise<{ cards: Recommendation[]; searches: SearchLog[] }> {
+  const searches: SearchLog[] = [];
+  const cards = await Promise.all(
     recommendations.map(async (rec) => {
       // Search without year for better results
-      const tmdbResults = await searchMovies(rec.title, tmdbToken);
+      const { ok, movies: tmdbResults } = await searchMovies(
+        rec.title,
+        tmdbToken
+      );
+      searches.push({
+        phase: "enrich",
+        query: rec.title,
+        ok,
+        count: tmdbResults.length,
+      });
 
       // Find the result with closest year match
       let tmdbData = tmdbResults[0];
@@ -53,5 +67,5 @@ export async function enrichRecommendations(
     })
   );
 
-  return enriched;
+  return { cards, searches };
 }
