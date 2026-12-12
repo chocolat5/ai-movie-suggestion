@@ -36,3 +36,8 @@ export interface Recommendation {
   matchPercentage: number;
   trailerKey: string;
 }
+
+export interface ChatRequest {
+  text: string;
+  browserLang: string;
+}
