@@ -39,7 +39,7 @@ pnpm dev:api
 ## What You Need
 
 - Node.js (Vite requires Node.js version 20.19+, 22.12+)
-- pnpm
+- pnpm 12+
 - [Anthropic API key](https://console.anthropic.com/)
 - [TMDB Access Token](https://developer.themoviedb.org/docs/getting-started)
 
