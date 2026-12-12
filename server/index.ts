@@ -4,7 +4,7 @@ import { cors } from "hono/cors";
 
 import { recommendationsTool } from "./tools/recommendations";
 import { searchMovieTool } from "./tools/searchMovie";
-import type { AIRecommendation, Bindings } from "./types/types";
+import type { AIRecommendation, Bindings, ChatRequest } from "./types/types";
 import { enrichRecommendations } from "./utils/helpers";
 import { searchMovies } from "./utils/tmdb";
 
@@ -52,7 +52,7 @@ app.post("/api/chat", async (c) => {
     apiKey: c.env.ANTHROPIC_API_KEY,
   });
 
-  const { text, browserLang } = await c.req.json();
+  const { text, browserLang } = await c.req.json<ChatRequest>();
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: text }];
 
   let iteration = 0;
