@@ -1,7 +1,8 @@
 // Adds a run to docs/prompt-result.md in the format used there by hand.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-const HEADING = "# prompt の結果\n";
+// New runs go right after this line. Keep it in the file, below the criteria.
+const MARKER = "<!-- runs: new ones are added below this line -->\n";
 
 export function formatRun(run) {
   const date = new Date(run.startedAt).toLocaleString("sv-SE").slice(0, 16);
@@ -43,15 +44,15 @@ export function formatRun(run) {
   ].join("\n");
 }
 
-// Newest first. Returns false when the file or its heading is missing.
+// Newest first. Returns false when the file or its marker is missing.
 export function addRun(file, run) {
   if (!existsSync(file)) return false;
 
   const content = readFileSync(file, "utf8");
-  const start = content.indexOf(HEADING);
+  const start = content.indexOf(MARKER);
   if (start === -1) return false;
 
-  const insertAt = start + HEADING.length;
+  const insertAt = start + MARKER.length;
   writeFileSync(
     file,
     `${content.slice(0, insertAt)}\n${formatRun(run)}${content.slice(insertAt)}`
