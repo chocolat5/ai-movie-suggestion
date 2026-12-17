@@ -1,7 +1,7 @@
 import styled from "@emotion/styled";
 
 import { ArrowOutward as ArrowOutwardIcon } from "@/components/ui/Icons";
-import type { Recommendation } from "@/types/types";
+import type { Recommendation } from "@/types";
 
 const StyledCard = styled.div`
   position: relative;

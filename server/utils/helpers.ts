@@ -1,4 +1,4 @@
-import type { AIRecommendation, Recommendation } from "../types/types";
+import type { AIRecommendation, Recommendation } from "../types";
 import { getTrailer, searchMovies } from "./tmdb";
 
 export async function enrichRecommendations(

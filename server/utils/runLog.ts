@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 
-import type { ClaudeCallLog, RunLog } from "../types/types";
+import type { ClaudeCallLog, RunLog } from "../types";
 
 // scripts/saveRuns.mjs picks up only the lines that start with this
 const RUN_LOG_PREFIX = "RUN_LOG ";

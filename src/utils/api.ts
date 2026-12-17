@@ -1,6 +1,6 @@
 // const request = async (endpoint: string, options: RequestInit = {}) => {
 //   const url = `http://localhost:8787${endpoint}`;
-import type { Recommendation } from "@/types/types";
+import type { Recommendation } from "@/types";
 
 export const getChat = async (
   text: string,

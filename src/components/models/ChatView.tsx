@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { MailSend as MailSendIcon } from "@/components/ui/Icons";
 import { Loading } from "@/components/ui/Loading";
 import { MovieCard } from "@/components/ui/MovieCard";
-import type { AssistantMessage } from "@/types/types";
+import type { AssistantMessage } from "@/types";
 import { getChat } from "@/utils/api";
 
 const StyledLoading = styled.div`

@@ -4,7 +4,7 @@ import { cors } from "hono/cors";
 
 import { recommendationsTool } from "./tools/recommendations";
 import { searchMovieTool } from "./tools/searchMovie";
-import type { AIRecommendation, Bindings, ChatRequest } from "./types/types";
+import type { AIRecommendation, Bindings, ChatRequest } from "./types";
 import { enrichRecommendations } from "./utils/helpers";
 import { createRunLog, emitRunLog, toClaudeCallLog } from "./utils/runLog";
 import { searchMovies } from "./utils/tmdb";
