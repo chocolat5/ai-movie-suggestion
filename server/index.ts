@@ -74,7 +74,9 @@ app.post("/api/chat", async (c) => {
     return c.json({ error: `Select 1 to ${MAX_MOVIES} movies` }, 400);
   }
 
-  const log = createRunLog(input, {
+  const expectation =
+    typeof input.expectation === "string" ? input.expectation.trim() : "";
+  const log = createRunLog({ ...input, expectation }, {
     model,
     maxTokens,
     prompt: buildPrompt(input.browserLang),

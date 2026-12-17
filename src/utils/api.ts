@@ -20,12 +20,13 @@ export const searchMovies = async (
 
 export const getChat = async (
   movieIds: number[],
-  browserLang: string
+  browserLang: string,
+  expectation: string
 ): Promise<{ recommendations: Recommendation[]; introText: string }> => {
   const response = await fetch(`${API_BASE_URL}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ movieIds, browserLang }),
+    body: JSON.stringify({ movieIds, browserLang, expectation }),
   });
 
   const data = await response.json();

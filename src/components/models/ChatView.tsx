@@ -42,6 +42,22 @@ const StyledForm = styled.form`
   border-radius: var(--radius-xl);
 `;
 
+const StyledExpectation = styled.label`
+  display: grid;
+  gap: var(--sp-xs);
+  margin: var(--sp-md) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-sub);
+
+  textarea {
+    width: 100%;
+    min-height: 4em;
+    resize: vertical;
+    font-size: var(--fs-base);
+    color: var(--c-text);
+  }
+`;
+
 const StyledButton = styled.button`
   grid-column: 1 / -1;
   align-self: end;
@@ -87,6 +103,8 @@ const StyledList = styled.div`
 export function ChatView() {
   const [result, setResult] = useState<AssistantMessage | null>(null);
   const [selectedMovies, setSelectedMovies] = useState<Movie[]>([]);
+  // for evaluation (dev only): saved in the run log, never sent to Claude
+  const [expectation, setExpectation] = useState("");
   const targetRef = useRef<HTMLDivElement | null>(null);
   const browserLang = navigator.language;
 
@@ -99,7 +117,8 @@ export function ChatView() {
     // sream and update the last message
     const res = await getChat(
       selectedMovies.map((movie) => movie.id),
-      browserLang
+      browserLang,
+      expectation
     );
 
     flushSync(() => {
@@ -124,6 +143,16 @@ export function ChatView() {
             onChange={setSelectedMovies}
             disabled={result?.isLoading}
           />
+          {import.meta.env.DEV && (
+            <StyledExpectation>
+              Expectation (for evaluation, not sent to the AI)
+              <textarea
+                value={expectation}
+                onChange={(e) => setExpectation(e.target.value)}
+                disabled={result?.isLoading}
+              />
+            </StyledExpectation>
+          )}
           <StyledButton
             aria-label="Send"
             disabled={result?.isLoading || selectedMovies.length === 0}

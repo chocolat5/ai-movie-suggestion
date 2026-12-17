@@ -61,6 +61,8 @@ export interface Recommendation {
 export interface ChatRequest {
   movieIds: number[];
   browserLang: string;
+  /** the pass criteria written before sending; logged only, never sent to Claude */
+  expectation?: string;
 }
 
 /**
