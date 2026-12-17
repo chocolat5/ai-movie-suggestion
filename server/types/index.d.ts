@@ -44,6 +44,8 @@ export interface ChatRequest {
   browserLang: string;
 }
 
+export interface SearchMovies { ok: boolean; movies: Movie[]}
+
 /**
  * one TMDB search
  * validate = search_movie tool (input movies), enrich = recommended movies

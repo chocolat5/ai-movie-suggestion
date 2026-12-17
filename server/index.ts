@@ -135,10 +135,17 @@ app.post("/api/chat", async (c) => {
                 c.env.TMDB_ACCESS_TOKEN,
                 year
               );
+              runLog.searches.push({
+                phase: "validate",
+                query,
+                year,
+                ok: movieResults.ok,
+                count: movieResults.movies.length,
+              });
               return {
                 type: "tool_result",
                 tool_use_id: block.id,
-                content: JSON.stringify(movieResults),
+                content: JSON.stringify(movieResults.movies),
               };
             })
         );
@@ -209,10 +216,11 @@ app.post("/api/chat", async (c) => {
         aiData.recommendations,
         c.env.TMDB_ACCESS_TOKEN
       );
-      runLog.cards = recommendations;
+      runLog.cards = recommendations.cards;
+      runLog.searches.push(...recommendations.searches);
       return c.json({
         introText: aiData.introText,
-        recommendations,
+        recommendations: recommendations.cards,
       });
     }
 
