@@ -35,34 +35,40 @@ export async function enrichRecommendations(
         : "";
 
       if (tmdbData) {
-        return {card: {
-          id: tmdbData.id,
-          title: tmdbData.title,
-          year: rec.year,
-          posterPath: tmdbData.posterPath,
-          genres: tmdbData.genres,
-          reason: rec.reason,
-          trailerKey,
-          matchPercentage: rec.matchPercentage,
-        }, search};
+        return {
+          card: {
+            id: tmdbData.id,
+            title: tmdbData.title,
+            year: rec.year,
+            posterPath: tmdbData.posterPath,
+            genres: tmdbData.genres,
+            reason: rec.reason,
+            trailerKey,
+            matchPercentage: rec.matchPercentage,
+          },
+          search,
+        };
       }
 
       // Fallback if TMDB search fails
-      return {card: {
-        id: 0,
-        title: rec.title,
-        year: rec.year,
-        posterPath: "",
-        genres: [],
-        reason: rec.reason,
-        trailerKey: "",
-        matchPercentage: rec.matchPercentage,
-      }, search};
+      return {
+        card: {
+          id: 0,
+          title: rec.title,
+          year: rec.year,
+          posterPath: "",
+          genres: [],
+          reason: rec.reason,
+          trailerKey: "",
+          matchPercentage: rec.matchPercentage,
+        },
+        search,
+      };
     })
   );
 
-  const cards = enriched.map(enrich => enrich.card);
-  const searches = enriched.map(enrich => enrich.search);
+  const cards = enriched.map((enrich) => enrich.card);
+  const searches = enriched.map((enrich) => enrich.search);
 
   return { cards, searches };
 }

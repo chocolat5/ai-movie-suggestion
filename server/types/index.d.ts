@@ -44,7 +44,10 @@ export interface ChatRequest {
   browserLang: string;
 }
 
-export interface SearchMovies { ok: boolean; movies: Movie[]}
+export interface SearchMovies {
+  ok: boolean;
+  movies: Movie[];
+}
 
 /**
  * one TMDB search

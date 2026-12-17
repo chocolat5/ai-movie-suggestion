@@ -44,10 +44,10 @@ export async function searchMovies(
       genres: getGenreNames(r.genre_ids),
     }));
 
-    return {ok: res.ok, movies: response };
+    return { ok: res.ok, movies: response };
   } catch (err) {
     console.error(err);
-    return {ok: false, movies: [] };
+    return { ok: false, movies: [] };
   }
 }
 
