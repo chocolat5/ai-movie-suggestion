@@ -106,3 +106,4 @@ wrangler.toml
 
 # Claude
 CLAUDE.md
+.claude/
