@@ -38,6 +38,17 @@ pnpm dev:api
 
 `pnpm dev:api` also saves a record of each recommendation request to `logs/runs.jsonl` (gitignored).
 
+## Run Viewer (evaluation, dev only)
+
+Open http://localhost:5173/eval.html while `pnpm dev` is running.
+
+- Shows each run in `logs/runs.jsonl` as one card, newest first
+- Grade each recommended movie: ◯ (matches the expectation) / × (does not) / - (cannot judge)
+- Add tags and notes per run. Pass rate = ◯ ÷ (◯ + ×), per run, overall, and per tag
+- Grades are saved to `logs/grades.json` (gitignored) through a small API in the Vite dev server (`scripts/evalApiPlugin.ts`). `logs/runs.jsonl` is never changed
+- Evaluation rules: [`src/eval/rules.md`](./src/eval/rules.md) (also shown on the page)
+- To import grades written in the old markdown file: `node scripts/importGrades.mjs <path/to/prompt-result-v2.md>`
+
 ## What You Need
 
 - Node.js (Vite requires Node.js version 20.19+, 22.12+)
