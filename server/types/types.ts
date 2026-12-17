@@ -1,3 +1,5 @@
+import type Anthropic from "@anthropic-ai/sdk";
+
 export type Bindings = {
   ANTHROPIC_API_KEY: string;
   TMDB_ACCESS_TOKEN: string;
@@ -40,4 +42,51 @@ export interface Recommendation {
 export interface ChatRequest {
   text: string;
   browserLang: string;
+}
+
+/**
+ * one TMDB search
+ * validate = search_movie tool (input movies), enrich = recommended movies
+ * ok: false = TMDB could not be searched (the run goes on)
+ */
+export interface SearchLog {
+  phase: "validate" | "enrich";
+  query: string;
+  year?: number;
+  ok: boolean;
+  count: number;
+}
+
+/**
+ * one Claude call
+ * validate = tool loop, recommend = structured recommendations
+ */
+export interface ClaudeCallLog {
+  phase: "validate" | "recommend";
+  stopReason: string | null;
+  inputTokens: number;
+  outputTokens: number;
+  durationMs: number;
+  content: Anthropic.ContentBlock[];
+}
+
+/**
+ * one record per /api/chat request (one line in logs/runs-v2.jsonl)
+ */
+export interface RunLog {
+  id: string;
+  startedAt: string;
+  input: ChatRequest;
+  config: {
+    model: string;
+    maxTokens: number;
+    prompts: { validate: string; recommend: string };
+    tools: unknown[];
+  };
+  claudeCalls: ClaudeCallLog[];
+  searches: SearchLog[];
+  claudeOutput: unknown;
+  cards: Recommendation[] | null;
+  error: string | null;
+  durationMs: number;
 }
