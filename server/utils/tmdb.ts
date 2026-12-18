@@ -1,4 +1,4 @@
-import { Movie } from "../types/types";
+import type { SearchMovies } from "../types";
 import { getGenreNames } from "./genres";
 
 const baseURL = "https://api.themoviedb.org/3";
@@ -13,7 +13,7 @@ export async function searchMovies(
   query: string,
   token: string,
   year?: number
-): Promise<Movie[]> {
+): Promise<SearchMovies> {
   const yearParam = year ? `&primary_release_year=${year}` : ``;
   const url = `${baseURL}/search/movie?include_adult=false&language=en-US&page=1&query=${query}${yearParam}`;
 
@@ -43,11 +43,12 @@ export async function searchMovies(
       originalLanguage: r.original_language,
       genres: getGenreNames(r.genre_ids),
     }));
+
+    return { ok: res.ok, movies: response };
   } catch (err) {
     console.error(err);
+    return { ok: false, movies: [] };
   }
-
-  return response;
 }
 
 export async function getTrailer(id: number, token: string): Promise<string> {

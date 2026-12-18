@@ -4,8 +4,9 @@ import { cors } from "hono/cors";
 
 import { recommendationsTool } from "./tools/recommendations";
 import { searchMovieTool } from "./tools/searchMovie";
-import type { AIRecommendation, Bindings, ChatRequest } from "./types/types";
+import type { AIRecommendation, Bindings, ChatRequest } from "./types";
 import { enrichRecommendations } from "./utils/helpers";
+import { createRunLog, emitRunLog, toClaudeCallLog } from "./utils/runLog";
 import { searchMovies } from "./utils/tmdb";
 
 // const model = "claude-sonnet-4-5";
@@ -52,31 +53,11 @@ app.post("/api/chat", async (c) => {
     apiKey: c.env.ANTHROPIC_API_KEY,
   });
 
-  const { text, browserLang } = await c.req.json<ChatRequest>();
+  const input = await c.req.json<ChatRequest>();
+  const { text, browserLang } = input;
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: text }];
 
-  let iteration = 0;
-  while (true) {
-    iteration++;
-
-    /**
-     * response の中身
-     *   {
-     *     "stop_reason": "tool_use" or "end_turn",
-     *       "content": [
-     *         { "type": "text", "text": "Let me search for those movies..." },
-     *         { "type": "tool_use", "id": "toolu_123", "name": "search_movie", "input": { "query": "Interstellar" } }
-     *       ]
-     *     }
-     */
-    const response = await ai.messages.create({
-      model,
-      max_tokens: maxTokens,
-      tools: [searchMovieTool],
-      system: [
-        {
-          type: "text",
-          text: `You are a movie recommendation expert.
+  const validatePrompt = `You are a movie recommendation expert.
           Today is ${new Date().toISOString().split("T")[0]}
 
           WORKFLOW:
@@ -94,107 +75,166 @@ app.post("/api/chat", async (c) => {
           - Otherwise: Match the user's input language
 
           Your goal: Provide personalized movie recommendations based on validated movie data.
-          `,
-        },
-      ],
-      messages: messages,
-    });
+          `;
+  const recommendPrompt = `Based on the validated movies, provide 5 - 8 personalized recommendations in the same language as the user.
 
-    // get movies information using tool
-    if (response.stop_reason === "tool_use") {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const toolResults: any[] = await Promise.all(
-        response.content
-          .filter((block) => block.type === "tool_use")
-          .map(async (block) => {
-            const { query, year } = block.input as {
-              query: string;
-              year?: number;
-            };
-            const movieResults = await searchMovies(
-              query,
-              c.env.TMDB_ACCESS_TOKEN,
-              year
-            );
-            return {
-              type: "tool_result",
-              tool_use_id: block.id,
-              content: JSON.stringify(movieResults),
-            };
-          })
-      );
+        IMPORTANT: Do NOT include any movies that the user already mentioned in their input. Only recommend NEW movies they haven't seen or mentioned.`;
 
-      // add assistant's response to messages
-      messages.push({ role: "assistant", content: response.content });
-
-      // add tool result to messages
-      messages.push({
-        role: "user",
-        content: toolResults,
-      });
-    } else {
-      console.log("Getting structured recommendations...");
-      break;
-    }
-
-    if (iteration > 10) {
-      return c.json({ error: "Too many iterations" }, 500);
-    }
-  }
-
-  // create response
-  const finalResponse = await ai.messages.create({
+  // the empty record
+  const runLog = createRunLog(input, {
     model,
-    max_tokens: maxTokens,
-    tools: [recommendationsTool],
-    tool_choice: { type: "tool", name: "movie_recommendations" },
-    system: [
-      {
-        type: "text",
-        text: `Based on the validated movies, provide 5 - 8 personalized recommendations in the same language as the user.
-
-        IMPORTANT: Do NOT include any movies that the user already mentioned in their input. Only recommend NEW movies they haven't seen or mentioned.`,
-      },
-    ],
-    messages,
+    maxTokens,
+    prompts: { validate: validatePrompt, recommend: recommendPrompt },
+    tools: [searchMovieTool, recommendationsTool],
   });
 
-  // extract the tool input as structured JSON
-  const toolUse = finalResponse.content.find(
-    (block) => block.type === "tool_use"
-  );
-  if (toolUse && toolUse.type === "tool_use") {
-    const aiData = toolUse.input as {
-      introText: string;
-      recommendations: AIRecommendation[];
-    };
+  const startTime = Date.now();
 
-    // Safety check
-    if (!aiData.recommendations || !Array.isArray(aiData.recommendations)) {
-      console.error(
-        "ERROR: recommendations is not an array:",
-        aiData.recommendations
+  try {
+    let iteration = 0;
+    while (true) {
+      iteration++;
+
+      /**
+       * response の中身
+       *   {
+       *     "stop_reason": "tool_use" or "end_turn",
+       *       "content": [
+       *         { "type": "text", "text": "Let me search for those movies..." },
+       *         { "type": "tool_use", "id": "toolu_123", "name": "search_movie", "input": { "query": "Interstellar" } }
+       *       ]
+       *     }
+       */
+      // the time before call Ai
+      const callStart = Date.now();
+      const response = await ai.messages.create({
+        model,
+        max_tokens: maxTokens,
+        tools: [searchMovieTool],
+        system: [{ type: "text", text: validatePrompt }],
+        messages: messages,
+      });
+      runLog.claudeCalls.push(
+        // phase name: validate
+        toClaudeCallLog("validate", response, Date.now() - callStart)
       );
-      return c.json(
-        {
-          error: "Invalid AI response format",
-          details: "recommendations field is missing or invalid",
-        },
-        500
-      );
+
+      // get movies information using tool
+      if (response.stop_reason === "tool_use") {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const toolResults: any[] = await Promise.all(
+          response.content
+            .filter((block) => block.type === "tool_use")
+            .map(async (block) => {
+              const { query, year } = block.input as {
+                query: string;
+                year?: number;
+              };
+              const movieResults = await searchMovies(
+                query,
+                c.env.TMDB_ACCESS_TOKEN,
+                year
+              );
+              runLog.searches.push({
+                phase: "validate",
+                query,
+                year,
+                ok: movieResults.ok,
+                count: movieResults.movies.length,
+              });
+              return {
+                type: "tool_result",
+                tool_use_id: block.id,
+                content: JSON.stringify(movieResults.movies),
+              };
+            })
+        );
+
+        // add assistant's response to messages
+        messages.push({ role: "assistant", content: response.content });
+
+        // add tool result to messages
+        messages.push({
+          role: "user",
+          content: toolResults,
+        });
+      } else {
+        console.log("Getting structured recommendations...");
+        break;
+      }
+
+      if (iteration > 10) {
+        runLog.error = "Too many iterations";
+        return c.json({ error: "Too many iterations" }, 500);
+      }
     }
 
-    const recommendations = await enrichRecommendations(
-      aiData.recommendations,
-      c.env.TMDB_ACCESS_TOKEN
-    );
-    return c.json({
-      introText: aiData.introText,
-      recommendations,
+    // create response
+    const finalCallStart = Date.now();
+    const finalResponse = await ai.messages.create({
+      model,
+      max_tokens: maxTokens,
+      tools: [recommendationsTool],
+      tool_choice: { type: "tool", name: "movie_recommendations" },
+      system: [{ type: "text", text: recommendPrompt }],
+      messages,
     });
-  }
+    runLog.claudeCalls.push(
+      // phase name: recommend
+      toClaudeCallLog("recommend", finalResponse, Date.now() - finalCallStart)
+    );
 
-  return c.json({ error: "Failed to generate recommendations" }, 500);
+    // extract the tool input as structured JSON
+    const toolUse = finalResponse.content.find(
+      (block) => block.type === "tool_use"
+    );
+    if (toolUse && toolUse.type === "tool_use") {
+      // output before format
+      runLog.claudeOutput = toolUse.input;
+      const aiData = toolUse.input as {
+        introText: string;
+        recommendations: AIRecommendation[];
+      };
+
+      // Safety check
+      if (!aiData.recommendations || !Array.isArray(aiData.recommendations)) {
+        console.error(
+          "ERROR: recommendations is not an array:",
+          aiData.recommendations
+        );
+        runLog.error = "Invalid AI response format";
+        return c.json(
+          {
+            error: "Invalid AI response format",
+            details: "recommendations field is missing or invalid",
+          },
+          500
+        );
+      }
+
+      const recommendations = await enrichRecommendations(
+        aiData.recommendations,
+        c.env.TMDB_ACCESS_TOKEN
+      );
+      runLog.cards = recommendations.cards;
+      runLog.searches.push(...recommendations.searches);
+      return c.json({
+        introText: aiData.introText,
+        recommendations: recommendations.cards,
+      });
+    }
+
+    runLog.error = "No tool_use in the final response";
+    return c.json({ error: "Failed to generate recommendations" }, 500);
+  } catch (err) {
+    // ① Claude API failed (or any other error we did not expect)
+    runLog.error = err instanceof Error ? err.message : String(err);
+    return c.json({ error: "Failed to generate recommendations" }, 500);
+  } finally {
+    // runs after every `return` above, so failed runs are recorded too
+    runLog.durationMs = Date.now() - startTime;
+    emitRunLog(runLog);
+  }
 });
 
 export default app;
