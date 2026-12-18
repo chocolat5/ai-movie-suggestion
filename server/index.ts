@@ -48,6 +48,26 @@ app.get("/api/msg", async (c) => {
   );
 });
 
+app.get("/api/movies", async (c) => {
+  const query = c.req.query("query");
+
+  if (!query) return c.json({ status: "ok", movies: [] }, 200);
+
+  const res = await searchMovies(query, c.env.TMDB_ACCESS_TOKEN);
+
+  if (res.ok === false) {
+    return c.json({ error: "Failed to fetch TMDb API" }, 502);
+  }
+
+  return c.json(
+    {
+      status: "ok",
+      movies: res.movies,
+    },
+    200
+  );
+});
+
 app.post("/api/chat", async (c) => {
   const ai = new Anthropic({
     apiKey: c.env.ANTHROPIC_API_KEY,
