@@ -45,24 +45,6 @@ const StyledForm = styled.form`
   border-radius: var(--radius-xl);
 `;
 
-const StyledTextarea = styled.textarea`
-  grid-column: 1 / -1;
-  resize: none;
-
-  &:focus {
-    outline: none;
-  }
-
-  &::placeholder {
-    color: var(--c-text-light);
-  }
-
-  &:disabled {
-    background-color: var(--c-bg-alt);
-    opacity: 0.5;
-  }
-`;
-
 const StyledSelectedList = styled.ul`
   display: flex;
   flex-wrap: wrap;
@@ -87,6 +69,11 @@ const StyledRemoveButton = styled.button`
   font-size: var(--fs-base);
   line-height: var(--lh-none);
   cursor: pointer;
+`;
+
+const StyledHint = styled.p`
+  color: var(--c-text-sub);
+  font-size: var(--fs-sm);
 `;
 
 const StyledNotice = styled.p`
@@ -161,18 +148,14 @@ export function ChatView() {
   async function handleChat(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    // Read the form data
-    const form = e.currentTarget;
-    const formData = new FormData(form);
-    const userInput = formData.get("user-input") as string;
-
-    if (!userInput) return;
+    // e.g., "Dune (2021), Kokuho (2025)"
+    const text = selectedMovies.map(getMovieLabel).join(", ");
 
     // Add empty assistant message
     setResult({ role: "assistant", introText: "", isLoading: true });
 
     // sream and update the last message
-    const res = await getChat(userInput, browserLang);
+    const res = await getChat(text, browserLang);
 
     flushSync(() => {
       setResult({
@@ -190,36 +173,36 @@ export function ChatView() {
   return (
     <>
       <StyledFormWrap>
-        {selectedMovies.length > 0 && (
-          <StyledSelectedList aria-label="Selected movies">
-            {selectedMovies.map((movie) => (
-              <StyledSelectedItem key={movie.id}>
-                {getMovieLabel(movie)}
-                <StyledRemoveButton
-                  type="button"
-                  aria-label={`Remove ${movie.title}`}
-                  onClick={() => handleRemove(movie.id)}
-                >
-                  ×
-                </StyledRemoveButton>
-              </StyledSelectedItem>
-            ))}
-          </StyledSelectedList>
-        )}
-        <MoviePicker
-          onSelect={handleSelect}
-          disabled={selectedMovies.length >= MAX_MOVIES}
-        />
-        {notice && <StyledNotice role="status">{notice}</StyledNotice>}
         <StyledForm method="post" onSubmit={handleChat}>
-          <StyledTextarea
-            placeholder="e.g., Interstellar, Kokuho (2025) ..."
-            name="user-input"
-            rows={4}
-            required
-            disabled={result?.isLoading}
-          />
-          <StyledButton aria-label="Send" disabled={result?.isLoading}>
+          {selectedMovies.length > 0 && (
+            <StyledSelectedList aria-label="Selected movies">
+              {selectedMovies.map((movie) => (
+                <StyledSelectedItem key={movie.id}>
+                  {getMovieLabel(movie)}
+                  <StyledRemoveButton
+                    type="button"
+                    aria-label={`Remove ${movie.title}`}
+                    disabled={result?.isLoading}
+                    onClick={() => handleRemove(movie.id)}
+                  >
+                    ×
+                  </StyledRemoveButton>
+                </StyledSelectedItem>
+              ))}
+            </StyledSelectedList>
+          )}
+          {selectedMovies.length < MAX_MOVIES ? (
+            <MoviePicker onSelect={handleSelect} disabled={result?.isLoading} />
+          ) : (
+            <StyledHint role="status">
+              {MAX_MOVIES} movies selected. Remove one to pick another.
+            </StyledHint>
+          )}
+          {notice && <StyledNotice role="status">{notice}</StyledNotice>}
+          <StyledButton
+            aria-label="Send"
+            disabled={result?.isLoading || selectedMovies.length === 0}
+          >
             <MailSendIcon />
           </StyledButton>
         </StyledForm>
