@@ -4,11 +4,14 @@ import styled from "@emotion/styled";
 import type { FormEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { MoviePicker } from "@/components/models/MoviePicker";
 import { MailSend as MailSendIcon } from "@/components/ui/Icons";
 import { Loading } from "@/components/ui/Loading";
 import { MovieCard } from "@/components/ui/MovieCard";
-import type { AssistantMessage } from "@/types";
+import type { AssistantMessage, Movie } from "@/types";
 import { getChat } from "@/utils/api";
+
+const MAX_MOVIES = 5;
 
 const StyledLoading = styled.div`
   display: flex;
@@ -103,8 +106,24 @@ const StyledList = styled.div`
 
 export function ChatView() {
   const [result, setResult] = useState<AssistantMessage | null>(null);
+  const [selectedMovies, setSelectedMovies] = useState<Movie[]>([]);
+  const [notice, setNotice] = useState("");
   const targetRef = useRef<HTMLDivElement | null>(null);
   const browserLang = navigator.language;
+
+  function handleSelect(movie: Movie) {
+    if (selectedMovies.some((selected) => selected.id === movie.id)) {
+      setNotice(`${movie.title} is already selected.`);
+      return;
+    }
+    setNotice("");
+    setSelectedMovies([...selectedMovies, movie]);
+  }
+
+  function handleRemove(id: number) {
+    setNotice("");
+    setSelectedMovies(selectedMovies.filter((movie) => movie.id !== id));
+  }
 
   async function handleChat(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -138,6 +157,25 @@ export function ChatView() {
   return (
     <>
       <StyledFormWrap>
+        <ul>
+          {selectedMovies.map((movie) => (
+            <li key={movie.id}>
+              {movie.title} ({movie.year})
+              <button
+                type="button"
+                aria-label={`Remove ${movie.title}`}
+                onClick={() => handleRemove(movie.id)}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+        <MoviePicker
+          onSelect={handleSelect}
+          disabled={selectedMovies.length >= MAX_MOVIES}
+        />
+        {notice && <p role="status">{notice}</p>}
         <StyledForm method="post" onSubmit={handleChat}>
           <StyledTextarea
             placeholder="e.g., Interstellar, Kokuho (2025) ..."
