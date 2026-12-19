@@ -10,6 +10,7 @@ import { Loading } from "@/components/ui/Loading";
 import { MovieCard } from "@/components/ui/MovieCard";
 import type { AssistantMessage, Movie } from "@/types";
 import { getChat } from "@/utils/api";
+import { getMovieLabel } from "@/utils/movie";
 
 const MAX_MOVIES = 5;
 
@@ -60,6 +61,38 @@ const StyledTextarea = styled.textarea`
     background-color: var(--c-bg-alt);
     opacity: 0.5;
   }
+`;
+
+const StyledSelectedList = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-sm);
+  margin: 0 0 var(--sp-md);
+`;
+
+const StyledSelectedItem = styled.li`
+  display: flex;
+  align-items: center;
+  gap: var(--sp-sm);
+  padding: var(--sp-xs) var(--sp-md);
+  border-radius: var(--radius-2xl);
+  background-color: var(--c-bg);
+  font-size: var(--fs-sm);
+`;
+
+const StyledRemoveButton = styled.button`
+  padding: 0;
+  background: none;
+  color: var(--c-text-sub);
+  font-size: var(--fs-base);
+  line-height: var(--lh-none);
+  cursor: pointer;
+`;
+
+const StyledNotice = styled.p`
+  margin: var(--sp-sm) 0 0;
+  color: var(--c-error);
+  font-size: var(--fs-sm);
 `;
 
 const StyledButton = styled.button`
@@ -157,25 +190,27 @@ export function ChatView() {
   return (
     <>
       <StyledFormWrap>
-        <ul>
-          {selectedMovies.map((movie) => (
-            <li key={movie.id}>
-              {movie.title} ({movie.year})
-              <button
-                type="button"
-                aria-label={`Remove ${movie.title}`}
-                onClick={() => handleRemove(movie.id)}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
+        {selectedMovies.length > 0 && (
+          <StyledSelectedList aria-label="Selected movies">
+            {selectedMovies.map((movie) => (
+              <StyledSelectedItem key={movie.id}>
+                {getMovieLabel(movie)}
+                <StyledRemoveButton
+                  type="button"
+                  aria-label={`Remove ${movie.title}`}
+                  onClick={() => handleRemove(movie.id)}
+                >
+                  ×
+                </StyledRemoveButton>
+              </StyledSelectedItem>
+            ))}
+          </StyledSelectedList>
+        )}
         <MoviePicker
           onSelect={handleSelect}
           disabled={selectedMovies.length >= MAX_MOVIES}
         />
-        {notice && <p role="status">{notice}</p>}
+        {notice && <StyledNotice role="status">{notice}</StyledNotice>}
         <StyledForm method="post" onSubmit={handleChat}>
           <StyledTextarea
             placeholder="e.g., Interstellar, Kokuho (2025) ..."
