@@ -22,3 +22,12 @@ export type AssistantMessage = {
 };
 
 export type Message = UserMessage | AssistantMessage;
+
+export interface Movie {
+  id: number;
+  title: string;
+  year: number;
+  posterPath: string;
+  originalLanguage: string;
+  genres: string[];
+}

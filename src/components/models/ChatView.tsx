@@ -4,11 +4,15 @@ import styled from "@emotion/styled";
 import type { FormEvent } from "react";
 import { flushSync } from "react-dom";
 
+import { MoviePicker } from "@/components/models/MoviePicker";
 import { MailSend as MailSendIcon } from "@/components/ui/Icons";
 import { Loading } from "@/components/ui/Loading";
 import { MovieCard } from "@/components/ui/MovieCard";
-import type { AssistantMessage } from "@/types";
+import type { AssistantMessage, Movie } from "@/types";
 import { getChat } from "@/utils/api";
+import { getMovieLabel } from "@/utils/movie";
+
+const MAX_MOVIES = 5;
 
 const StyledLoading = styled.div`
   display: flex;
@@ -41,22 +45,41 @@ const StyledForm = styled.form`
   border-radius: var(--radius-xl);
 `;
 
-const StyledTextarea = styled.textarea`
-  grid-column: 1 / -1;
-  resize: none;
+const StyledSelectedList = styled.ul`
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-sm);
+  margin: 0 0 var(--sp-md);
+`;
 
-  &:focus {
-    outline: none;
-  }
+const StyledSelectedItem = styled.li`
+  display: flex;
+  align-items: center;
+  gap: var(--sp-sm);
+  padding: var(--sp-xs) var(--sp-md);
+  border-radius: var(--radius-2xl);
+  background-color: var(--c-bg);
+  font-size: var(--fs-sm);
+`;
 
-  &::placeholder {
-    color: var(--c-text-light);
-  }
+const StyledRemoveButton = styled.button`
+  padding: 0;
+  background: none;
+  color: var(--c-text-sub);
+  font-size: var(--fs-base);
+  line-height: var(--lh-none);
+  cursor: pointer;
+`;
 
-  &:disabled {
-    background-color: var(--c-bg-alt);
-    opacity: 0.5;
-  }
+const StyledHint = styled.p`
+  color: var(--c-text-sub);
+  font-size: var(--fs-sm);
+`;
+
+const StyledNotice = styled.p`
+  margin: var(--sp-sm) 0 0;
+  color: var(--c-error);
+  font-size: var(--fs-sm);
 `;
 
 const StyledButton = styled.button`
@@ -103,24 +126,36 @@ const StyledList = styled.div`
 
 export function ChatView() {
   const [result, setResult] = useState<AssistantMessage | null>(null);
+  const [selectedMovies, setSelectedMovies] = useState<Movie[]>([]);
+  const [notice, setNotice] = useState("");
   const targetRef = useRef<HTMLDivElement | null>(null);
   const browserLang = navigator.language;
+
+  function handleSelect(movie: Movie) {
+    if (selectedMovies.some((selected) => selected.id === movie.id)) {
+      setNotice(`${movie.title} is already selected.`);
+      return;
+    }
+    setNotice("");
+    setSelectedMovies([...selectedMovies, movie]);
+  }
+
+  function handleRemove(id: number) {
+    setNotice("");
+    setSelectedMovies(selectedMovies.filter((movie) => movie.id !== id));
+  }
 
   async function handleChat(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    // Read the form data
-    const form = e.currentTarget;
-    const formData = new FormData(form);
-    const userInput = formData.get("user-input") as string;
-
-    if (!userInput) return;
+    // e.g., "Dune (2021), Kokuho (2025)"
+    const text = selectedMovies.map(getMovieLabel).join(", ");
 
     // Add empty assistant message
     setResult({ role: "assistant", introText: "", isLoading: true });
 
     // sream and update the last message
-    const res = await getChat(userInput, browserLang);
+    const res = await getChat(text, browserLang);
 
     flushSync(() => {
       setResult({
@@ -139,14 +174,35 @@ export function ChatView() {
     <>
       <StyledFormWrap>
         <StyledForm method="post" onSubmit={handleChat}>
-          <StyledTextarea
-            placeholder="e.g., Interstellar, Kokuho (2025) ..."
-            name="user-input"
-            rows={4}
-            required
-            disabled={result?.isLoading}
-          />
-          <StyledButton aria-label="Send" disabled={result?.isLoading}>
+          {selectedMovies.length > 0 && (
+            <StyledSelectedList aria-label="Selected movies">
+              {selectedMovies.map((movie) => (
+                <StyledSelectedItem key={movie.id}>
+                  {getMovieLabel(movie)}
+                  <StyledRemoveButton
+                    type="button"
+                    aria-label={`Remove ${movie.title}`}
+                    disabled={result?.isLoading}
+                    onClick={() => handleRemove(movie.id)}
+                  >
+                    ×
+                  </StyledRemoveButton>
+                </StyledSelectedItem>
+              ))}
+            </StyledSelectedList>
+          )}
+          {selectedMovies.length < MAX_MOVIES ? (
+            <MoviePicker onSelect={handleSelect} disabled={result?.isLoading} />
+          ) : (
+            <StyledHint role="status">
+              {MAX_MOVIES} movies selected. Remove one to pick another.
+            </StyledHint>
+          )}
+          {notice && <StyledNotice role="status">{notice}</StyledNotice>}
+          <StyledButton
+            aria-label="Send"
+            disabled={result?.isLoading || selectedMovies.length === 0}
+          >
             <MailSendIcon />
           </StyledButton>
         </StyledForm>

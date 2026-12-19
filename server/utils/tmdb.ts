@@ -15,7 +15,7 @@ export async function searchMovies(
   year?: number
 ): Promise<SearchMovies> {
   const yearParam = year ? `&primary_release_year=${year}` : ``;
-  const url = `${baseURL}/search/movie?include_adult=false&language=en-US&page=1&query=${query}${yearParam}`;
+  const url = `${baseURL}/search/movie?include_adult=false&language=en-US&page=1&query=${encodeURIComponent(query)}${yearParam}`;
 
   let response = [];
   try {

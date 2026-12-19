@@ -53,13 +53,12 @@ function App() {
           AI Movie Suggestion
         </StyledTitle>
         <StyledText>
-          Type your favorite movies from all time or movies you liked recently.
+          Pick your favorite movies from all time or movies you liked recently.
           <br />
           Get movies to watch next!
         </StyledText>
         <StyledTextNotes>
-          Tip: Adding the release year helps us find the exact movie. <br />
-          e.g., Inception (2010), Parasite (2019)
+          Search by title in any language, and select up to 5 movies.
         </StyledTextNotes>
       </StyledContainer>
       <StyledChatContainer>
