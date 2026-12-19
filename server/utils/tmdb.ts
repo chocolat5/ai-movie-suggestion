@@ -20,11 +20,9 @@ const RELEASE_TYPE_PREMIERE = 1;
 
 export async function searchMovies(
   query: string,
-  token: string,
-  year?: number
+  token: string
 ): Promise<SearchMovies> {
-  const yearParam = year ? `&primary_release_year=${year}` : ``;
-  const url = `${baseURL}/search/movie?include_adult=false&language=en-US&page=1&query=${encodeURIComponent(query)}${yearParam}`;
+  const url = `${baseURL}/search/movie?include_adult=false&language=en-US&page=1&query=${encodeURIComponent(query)}`;
 
   let response = [];
   try {

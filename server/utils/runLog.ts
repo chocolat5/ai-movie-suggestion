@@ -32,12 +32,10 @@ export function createRunLog(
  * turn one Claude response into one item of runLog.claudeCalls
  */
 export function toClaudeCallLog(
-  phase: ClaudeCallLog["phase"],
   response: Anthropic.Message,
   durationMs: number
 ): ClaudeCallLog {
   return {
-    phase,
     stopReason: response.stop_reason,
     inputTokens: response.usage.input_tokens,
     outputTokens: response.usage.output_tokens,

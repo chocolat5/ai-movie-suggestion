@@ -100,24 +100,19 @@ export interface SearchMovies {
 }
 
 /**
- * one TMDB search
- * validate = search_movie tool (input movies), enrich = recommended movies
+ * one TMDB search for a recommended movie
  * ok: false = TMDB could not be searched (the run goes on)
  */
 export interface SearchLog {
-  phase: "validate" | "enrich";
   query: string;
-  year?: number;
   ok: boolean;
   count: number;
 }
 
 /**
  * one Claude call
- * validate = tool loop, recommend = structured recommendations
  */
 export interface ClaudeCallLog {
-  phase: "validate" | "recommend";
   stopReason: string | null;
   inputTokens: number;
   outputTokens: number;
@@ -135,7 +130,7 @@ export interface RunLog {
   config: {
     model: string;
     maxTokens: number;
-    prompts: { validate: string; recommend: string };
+    prompt: string;
     tools: unknown[];
   };
   movies: MovieDetails[];
