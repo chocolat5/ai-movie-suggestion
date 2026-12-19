@@ -1,3 +1,6 @@
+export const RECOMMEND_MAX_NUM = 6;
+export const RECOMMEND_MIN_NUM = 4;
+
 export const recommendationsTool = {
   name: "movie_recommendations",
   description: "Provide movie recommendations based on user's taste",
@@ -29,8 +32,8 @@ export const recommendationsTool = {
           },
           required: ["title", "year", "reason", "matchPercentage"],
         },
-        minItems: 4,
-        maxItems: 6,
+        minItems: RECOMMEND_MIN_NUM,
+        maxItems: RECOMMEND_MAX_NUM,
       },
     },
     required: ["recommendations", "introText"],

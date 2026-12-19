@@ -148,26 +148,32 @@ export function ChatView() {
   async function handleChat(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    // e.g., "Dune (2021), Kokuho (2025)"
-    const text = selectedMovies.map(getMovieLabel).join(", ");
+    const movieIds = selectedMovies.map((movie) => movie.id);
 
     // Add empty assistant message
+    setNotice("");
     setResult({ role: "assistant", introText: "", isLoading: true });
 
-    // sream and update the last message
-    const res = await getChat(text, browserLang);
+    try {
+      // sream and update the last message
+      const res = await getChat(movieIds, browserLang);
 
-    flushSync(() => {
-      setResult({
-        role: "assistant",
-        recommendations: res.recommendations,
-        introText: res.introText,
-        isLoading: false,
+      flushSync(() => {
+        setResult({
+          role: "assistant",
+          recommendations: res.recommendations,
+          introText: res.introText,
+          isLoading: false,
+        });
       });
-    });
 
-    // window scroll
-    targetRef.current?.scrollIntoView({ behavior: "smooth" });
+      // window scroll
+      targetRef.current?.scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      console.error(err);
+      setResult(null);
+      setNotice("Could not get recommendations. Please try again.");
+    }
   }
 
   return (

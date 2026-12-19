@@ -12,7 +12,6 @@ export async function enrichRecommendations(
       const movies = tmdbResults.movies;
 
       const search: SearchLog = {
-        phase: "enrich",
         query: rec.title,
         ok: tmdbResults.ok,
         count: movies.length,
