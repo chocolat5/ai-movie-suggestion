@@ -142,7 +142,8 @@ export function MoviePicker({ onSelect, disabled }: MoviePickerProps) {
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     // Enter also confirms Japanese input, so ignore keys during conversion
-    if (e.nativeEvent.isComposing) return;
+    // Safari sends that Enter with isComposing: false, but with keyCode 229
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
 
     // Enter must not submit the form
     if (e.key === "Enter") e.preventDefault();
