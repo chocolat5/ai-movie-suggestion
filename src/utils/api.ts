@@ -3,13 +3,13 @@ const baseUrl = `http://localhost:8787`;
 import type { Movie, Recommendation } from "@/types";
 
 export const getChat = async (
-  text: string,
+  movieIds: number[],
   browserLang: string
 ): Promise<{ recommendations: Recommendation[]; introText: string }> => {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, browserLang }),
+    body: JSON.stringify({ movieIds, browserLang }),
   });
 
   const data = await response.json();
