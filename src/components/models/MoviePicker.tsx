@@ -91,8 +91,9 @@ export function MoviePicker({ onSelect, disabled }: MoviePickerProps) {
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isFocused, setIsFocused] = useState(false);
 
-  const isOpen = candidates.length > 0;
+  const isOpen = isFocused && candidates.length > 0;
   // the list can get shorter after a new search
   const active = candidates[activeIndex] ?? candidates[0];
 
@@ -141,7 +142,8 @@ export function MoviePicker({ onSelect, disabled }: MoviePickerProps) {
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     // Enter also confirms Japanese input, so ignore keys during conversion
-    if (e.nativeEvent.isComposing) return;
+    // Safari sends that Enter with isComposing: false, but with keyCode 229
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
 
     // Enter must not submit the form
     if (e.key === "Enter") e.preventDefault();
@@ -175,10 +177,17 @@ export function MoviePicker({ onSelect, disabled }: MoviePickerProps) {
         value={query}
         disabled={disabled}
         onChange={(e) => handleInput(e.target.value)}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
         onKeyDown={handleKeyDown}
       />
       {isOpen && (
-        <StyledCandidateList id={LISTBOX_ID} role="listbox">
+        <StyledCandidateList
+          id={LISTBOX_ID}
+          role="listbox"
+          // keep the focus on the input, so the list stays open for the click
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {candidates.map((movie, index) => (
             <StyledCandidate
               key={movie.id}
