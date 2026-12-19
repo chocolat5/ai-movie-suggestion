@@ -90,7 +90,7 @@ export interface Recommendation {
 }
 
 export interface ChatRequest {
-  text: string;
+  movieIds: number[];
   browserLang: string;
 }
 
@@ -138,6 +138,7 @@ export interface RunLog {
     prompts: { validate: string; recommend: string };
     tools: unknown[];
   };
+  movies: MovieDetails[];
   claudeCalls: ClaudeCallLog[];
   searches: SearchLog[];
   claudeOutput: unknown;
