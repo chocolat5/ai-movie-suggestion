@@ -7,12 +7,13 @@ import { searchMovieTool } from "./tools/searchMovie";
 import type { AIRecommendation, Bindings, ChatRequest } from "./types";
 import { enrichRecommendations } from "./utils/helpers";
 import { createRunLog, emitRunLog, toClaudeCallLog } from "./utils/runLog";
-import { searchMovies } from "./utils/tmdb";
+import { getMovieDetails, searchMovies } from "./utils/tmdb";
 
 // const model = "claude-sonnet-4-5";
 // const model = "claude-sonnet-4-0";
 const model = "claude-haiku-4-5";
 const maxTokens = 700;
+const MAX_MOVIES = 5;
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -74,8 +75,15 @@ app.post("/api/chat", async (c) => {
   });
 
   const input = await c.req.json<ChatRequest>();
-  const { text, browserLang } = input;
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: text }];
+  const { movieIds, browserLang } = input;
+  if (
+    !Array.isArray(movieIds) ||
+    movieIds.length < 1 ||
+    movieIds.length > MAX_MOVIES ||
+    !movieIds.every(Number.isInteger)
+  ) {
+    return c.json({ error: `Select 1 to ${MAX_MOVIES} movies` }, 400);
+  }
 
   const validatePrompt = `You are a movie recommendation expert.
           Today is ${new Date().toISOString().split("T")[0]}
@@ -111,6 +119,20 @@ app.post("/api/chat", async (c) => {
   const startTime = Date.now();
 
   try {
+    const results = await Promise.all(
+      movieIds.map((id) => getMovieDetails(id, c.env.TMDB_ACCESS_TOKEN))
+    );
+    runLog.movies = results.flatMap((result) => result.detail ?? []);
+
+    if (results.some((result) => result.ok === false)) {
+      runLog.error = "Failed to load the selected movies from TMDb";
+      return c.json({ error: "Failed to load the selected movies" }, 502);
+    }
+
+    const messages: Anthropic.MessageParam[] = [
+      { role: "user", content: JSON.stringify(runLog.movies) },
+    ];
+
     let iteration = 0;
     while (true) {
       iteration++;
