@@ -12,6 +12,10 @@ export const getChat = async (
     body: JSON.stringify({ movieIds, browserLang }),
   });
 
+  if (!response.ok) {
+    throw new Error(`Recommendation failed: ${response.status}`);
+  }
+
   const data = await response.json();
 
   return {
