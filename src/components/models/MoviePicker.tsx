@@ -91,8 +91,9 @@ export function MoviePicker({ onSelect, disabled }: MoviePickerProps) {
   const [message, setMessage] = useState("");
   const [isError, setIsError] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isFocused, setIsFocused] = useState(false);
 
-  const isOpen = candidates.length > 0;
+  const isOpen = isFocused && candidates.length > 0;
   // the list can get shorter after a new search
   const active = candidates[activeIndex] ?? candidates[0];
 
@@ -175,10 +176,17 @@ export function MoviePicker({ onSelect, disabled }: MoviePickerProps) {
         value={query}
         disabled={disabled}
         onChange={(e) => handleInput(e.target.value)}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
         onKeyDown={handleKeyDown}
       />
       {isOpen && (
-        <StyledCandidateList id={LISTBOX_ID} role="listbox">
+        <StyledCandidateList
+          id={LISTBOX_ID}
+          role="listbox"
+          // keep the focus on the input, so the list stays open for the click
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {candidates.map((movie, index) => (
             <StyledCandidate
               key={movie.id}
