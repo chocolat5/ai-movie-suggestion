@@ -123,7 +123,7 @@ export interface ClaudeCallLog {
 }
 
 /**
- * one record per /api/chat request (one line in logs/runs-v2.jsonl)
+ * one record per /api/chat request (one line in logs/runs.jsonl)
  */
 export interface RunLog {
   id: string;

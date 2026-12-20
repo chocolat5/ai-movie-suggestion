@@ -35,7 +35,10 @@
   --c-border-light: #ebe7e0;
 
   /* Status */
+  --c-success: #2e7d32;
+  --c-success-light: #e8f5e9;
   --c-error: #c62828;
+  --c-error-light: #ffebee;
 
   /* ========================================
    * Spacing
