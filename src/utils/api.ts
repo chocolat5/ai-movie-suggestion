@@ -4,12 +4,13 @@ import type { Movie, Recommendation } from "@/types";
 
 export const getChat = async (
   movieIds: number[],
+  expectation: string,
   browserLang: string
 ): Promise<{ recommendations: Recommendation[]; introText: string }> => {
   const response = await fetch(`${baseUrl}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ movieIds, browserLang }),
+    body: JSON.stringify({ movieIds, expectation, browserLang }),
   });
 
   if (!response.ok) {
