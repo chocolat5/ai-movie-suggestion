@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import styled from "@emotion/styled";
 
+import { getPassRate } from "./passRate";
 import type { Grade, Mark, RunMovie, RunView } from "./types";
 
 const StyledRun = styled.tbody`
@@ -152,7 +153,7 @@ const MARK_BUTTONS: { mark: Mark; text: string; label: string }[] = [
 ];
 
 /** the number of columns in the table header in EvalApp.tsx */
-const COLUMN_COUNT = 5;
+const COLUMN_COUNT = 6;
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {
   dateStyle: "short",
@@ -208,6 +209,7 @@ export function RunRows({ run, grade, showDetails, onSave }: RunRowsProps) {
         <StyledNumber>{run.inputTokens.toLocaleString()}</StyledNumber>
         <StyledNumber>{run.outputTokens.toLocaleString()}</StyledNumber>
         <StyledNumber>{(run.durationMs / 1000).toFixed(1)} s</StyledNumber>
+        <StyledNumber>{getPassRate(marks)}</StyledNumber>
       </tr>
 
       <StyledChildRow>

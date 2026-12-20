@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import styled from "@emotion/styled";
 
 import { fetchRuns, putGrade } from "./api";
+import { getPassRate } from "./passRate";
 import rules from "./rules.md?raw";
 import { RunRows } from "./RunRows";
 import type { Grade, RunsResponse } from "./types";
@@ -89,10 +90,17 @@ export function EvalApp() {
     return putGrade(runId, grade);
   };
 
+  // every mark counts the same, so this is not the average of the runs
+  const allMarks =
+    data?.runs.flatMap((run) => data.grades[run.id]?.marks ?? []) ?? [];
+
   return (
     <StyledMain>
       <StyledHeader>
         <StyledTitle>Run Viewer</StyledTitle>
+        <p>
+          Overall pass rate: <strong>{getPassRate(allMarks)}</strong>
+        </p>
         <label>
           <input
             type="checkbox"
@@ -126,6 +134,7 @@ export function EvalApp() {
               <th data-number>Input tokens</th>
               <th data-number>Output tokens</th>
               <th data-number>Duration</th>
+              <th data-number>Pass rate</th>
             </tr>
           </thead>
           {data.runs.map((run) => (
