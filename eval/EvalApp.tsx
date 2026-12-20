@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import styled from "@emotion/styled";
 
 import { fetchRuns, putGrade } from "./api";
+import rules from "./rules.md?raw";
 import { RunRows } from "./RunRows";
 import type { Grade, RunsResponse } from "./types";
 
@@ -25,6 +26,23 @@ const StyledHeader = styled.header`
 const StyledTitle = styled.h1`
   font-size: var(--fs-md);
   font-weight: 600;
+`;
+
+const StyledRules = styled.details`
+  margin: 0 0 var(--sp-md);
+
+  summary {
+    cursor: pointer;
+  }
+
+  pre {
+    margin: var(--sp-sm) 0 0;
+    padding: var(--sp-md);
+    background: var(--c-bg);
+    border-radius: var(--radius-base);
+    font-family: inherit;
+    white-space: pre-wrap;
+  }
 `;
 
 const StyledTable = styled.table`
@@ -84,6 +102,11 @@ export function EvalApp() {
           Show movies and notes
         </label>
       </StyledHeader>
+
+      <StyledRules>
+        <summary>How to grade</summary>
+        <pre>{rules}</pre>
+      </StyledRules>
 
       {error && <StyledError>Could not load the runs. {error}</StyledError>}
       {!data && !error && <p>Loading...</p>}
