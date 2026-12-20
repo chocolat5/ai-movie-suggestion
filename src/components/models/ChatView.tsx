@@ -82,6 +82,29 @@ const StyledNotice = styled.p`
   font-size: var(--fs-sm);
 `;
 
+const StyledExpectationLabel = styled.label`
+  display: block;
+  margin: var(--sp-lg) 0 var(--sp-sm);
+  color: var(--c-text-sub);
+  font-size: var(--fs-sm);
+`;
+
+const StyledExpectationInput = styled.textarea`
+  display: block;
+  width: 100%;
+  min-height: 6em;
+  padding: var(--sp-md);
+  border: 1px dashed var(--c-text-sub);
+  border-radius: var(--radius-xl);
+  background: none;
+  color: var(--c-text);
+  resize: vertical;
+
+  &:disabled {
+    opacity: 0.5;
+  }
+`;
+
 const StyledButton = styled.button`
   grid-column: 1 / -1;
   align-self: end;
@@ -127,9 +150,13 @@ const StyledList = styled.div`
 export function ChatView() {
   const [result, setResult] = useState<AssistantMessage | null>(null);
   const [selectedMovies, setSelectedMovies] = useState<Movie[]>([]);
+  // for evaluation (dev only): saved in the run log, never sent to Claude
+  const [expectation, setExpectation] = useState("");
   const [notice, setNotice] = useState("");
   const targetRef = useRef<HTMLDivElement | null>(null);
   const browserLang = navigator.language;
+  // the field is hidden in production, so it is required only in dev
+  const isExpectationMissing = import.meta.env.DEV && expectation.trim() === "";
 
   function handleSelect(movie: Movie) {
     if (selectedMovies.some((selected) => selected.id === movie.id)) {
@@ -156,7 +183,7 @@ export function ChatView() {
 
     try {
       // sream and update the last message
-      const res = await getChat(movieIds, browserLang);
+      const res = await getChat(movieIds, expectation.trim(), browserLang);
 
       flushSync(() => {
         setResult({
@@ -207,11 +234,28 @@ export function ChatView() {
           {notice && <StyledNotice role="status">{notice}</StyledNotice>}
           <StyledButton
             aria-label="Send"
-            disabled={result?.isLoading || selectedMovies.length === 0}
+            disabled={
+              result?.isLoading ||
+              selectedMovies.length === 0 ||
+              isExpectationMissing
+            }
           >
             <MailSendIcon />
           </StyledButton>
         </StyledForm>
+        {import.meta.env.DEV && (
+          <>
+            <StyledExpectationLabel htmlFor="expectation">
+              Expectation (required, for evaluation, not sent to the AI)
+            </StyledExpectationLabel>
+            <StyledExpectationInput
+              id="expectation"
+              value={expectation}
+              onChange={(e) => setExpectation(e.target.value)}
+              disabled={result?.isLoading}
+            />
+          </>
+        )}
       </StyledFormWrap>
       {result && (
         <>

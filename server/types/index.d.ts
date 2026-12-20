@@ -92,6 +92,8 @@ export interface Recommendation {
 export interface ChatRequest {
   movieIds: number[];
   browserLang: string;
+  /** logged only, never sent to Claude */
+  expectation: string;
 }
 
 export interface SearchMovies {
