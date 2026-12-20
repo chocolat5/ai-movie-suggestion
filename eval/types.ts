@@ -1,7 +1,6 @@
 // Shared by the run viewer (eval/) and its dev-only API (apiPlugin.ts).
 
 export interface RunMovie {
-  id: number;
   title: string;
   year: number;
 }
@@ -23,6 +22,11 @@ export interface RunView {
   expectation?: string;
   /** empty when the run failed */
   cards: RunCard[];
+  model: string;
+  /** summed over all Claude calls of the run */
+  inputTokens: number;
+  outputTokens: number;
+  durationMs: number;
   error: string | null;
 }
 

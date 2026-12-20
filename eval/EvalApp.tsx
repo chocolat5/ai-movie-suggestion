@@ -2,34 +2,61 @@ import { useEffect, useState } from "react";
 
 import styled from "@emotion/styled";
 
-import { fetchRuns } from "./api";
-import { RunGradeCard } from "./RunGradeCard";
-import type { RunsResponse } from "./types";
+import { fetchRuns, putGrade } from "./api";
+import { RunRows } from "./RunRows";
+import type { Grade, RunsResponse } from "./types";
 
 const StyledMain = styled.main`
-  display: grid;
-  gap: var(--sp-lg);
-  max-width: var(--container-md);
+  min-height: 100vh;
+  max-width: var(--container-lg);
   margin: 0 auto;
-  padding: var(--sp-xl) var(--sp-md);
+  padding: var(--sp-lg);
+  background: var(--c-bg-alt);
+  font-size: var(--fs-sm);
+`;
+
+const StyledHeader = styled.header`
+  display: flex;
+  align-items: center;
+  gap: var(--sp-lg);
+  margin: 0 0 var(--sp-md);
 `;
 
 const StyledTitle = styled.h1`
-  font-size: var(--fs-xl);
+  font-size: var(--fs-md);
   font-weight: 600;
 `;
 
-const StyledErrorCard = styled.div`
-  padding: var(--sp-md) var(--sp-lg);
+const StyledTable = styled.table`
+  width: 100%;
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: var(--sp-sm);
+    color: var(--c-text-sub);
+    background: var(--c-bg-alt);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  th[data-number] {
+    text-align: right;
+  }
+`;
+
+const StyledError = styled.p`
+  margin: 0 0 var(--sp-sm);
   color: var(--c-error);
-  background: var(--c-bg-alt);
-  border: 1px solid var(--c-error);
-  border-radius: var(--radius-xl);
 `;
 
 export function EvalApp() {
   const [data, setData] = useState<RunsResponse | null>(null);
   const [error, setError] = useState("");
+  const [showDetails, setShowDetails] = useState(true);
 
   useEffect(() => {
     fetchRuns()
@@ -37,22 +64,58 @@ export function EvalApp() {
       .catch((err) => setError(String(err)));
   }, []);
 
+  const saveGrade = (runId: string, grade: Grade) => {
+    setData(
+      (prev) => prev && { ...prev, grades: { ...prev.grades, [runId]: grade } }
+    );
+    return putGrade(runId, grade);
+  };
+
   return (
     <StyledMain>
-      <StyledTitle>Run Viewer</StyledTitle>
-      {error && (
-        <StyledErrorCard>Could not load the runs. {error}</StyledErrorCard>
-      )}
+      <StyledHeader>
+        <StyledTitle>Run Viewer</StyledTitle>
+        <label>
+          <input
+            type="checkbox"
+            checked={showDetails}
+            onChange={(event) => setShowDetails(event.target.checked)}
+          />{" "}
+          Show movies and notes
+        </label>
+      </StyledHeader>
+
+      {error && <StyledError>Could not load the runs. {error}</StyledError>}
       {!data && !error && <p>Loading...</p>}
       {data?.brokenLines.map(({ lineNumber, error }) => (
-        <StyledErrorCard key={lineNumber}>
+        <StyledError key={lineNumber}>
           Line {lineNumber} could not be read. {error}
-        </StyledErrorCard>
+        </StyledError>
       ))}
       {data?.runs.length === 0 && <p>No runs yet</p>}
-      {data?.runs.map((run) => (
-        <RunGradeCard key={run.id} run={run} />
-      ))}
+
+      {data && data.runs.length > 0 && (
+        <StyledTable>
+          <thead>
+            <tr>
+              <th>Run</th>
+              <th>Model</th>
+              <th data-number>Input tokens</th>
+              <th data-number>Output tokens</th>
+              <th data-number>Duration</th>
+            </tr>
+          </thead>
+          {data.runs.map((run) => (
+            <RunRows
+              key={run.id}
+              run={run}
+              grade={data.grades[run.id]}
+              showDetails={showDetails}
+              onSave={(grade) => saveGrade(run.id, grade)}
+            />
+          ))}
+        </StyledTable>
+      )}
     </StyledMain>
   );
 }

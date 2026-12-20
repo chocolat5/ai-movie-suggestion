@@ -21,17 +21,23 @@ function parseRun(line: string): RunView {
   const run: RunLog = JSON.parse(line);
   if (typeof run.id !== "string") throw new Error("the run has no id");
 
+  const sumTokens = (key: "inputTokens" | "outputTokens") =>
+    run.claudeCalls.reduce((sum, call) => sum + call[key], 0);
+
   return {
     id: run.id,
     startedAt: run.startedAt,
-    movies: run.movies.map(({ id, title, year }) => ({ id, title, year })),
+    movies: run.movies.map(({ title, year }) => ({ title, year })),
     expectation: run.input.expectation,
-    cards: (run.cards ?? []).map(({ id, title, year, posterPath }) => ({
-      id,
+    cards: (run.cards ?? []).map(({ title, year, posterPath }) => ({
       title,
       year,
       posterPath,
     })),
+    model: run.config.model,
+    inputTokens: sumTokens("inputTokens"),
+    outputTokens: sumTokens("outputTokens"),
+    durationMs: run.durationMs,
     error: run.error,
   };
 }
