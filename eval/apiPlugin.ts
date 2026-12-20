@@ -88,8 +88,11 @@ function isGrade(body: unknown, cardCount: number): body is Grade {
   const { marks, note } = body as Record<string, unknown>;
   if (typeof note !== "string") return false;
 
-  // TODO(human): check `marks` and return true only when it can be saved
-  return false;
+  if (!Array.isArray(marks)) return false;
+  if (marks.length !== cardCount) return false;
+  if (!marks.every((mark) => MARKS.includes(mark))) return false;
+
+  return true;
 }
 
 function sendJson(res: ServerResponse, status: number, data: unknown) {
