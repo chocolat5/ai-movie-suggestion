@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import styled from "@emotion/styled";
 
@@ -77,17 +77,41 @@ export function EvalApp() {
   const [error, setError] = useState("");
   const [showDetails, setShowDetails] = useState(true);
 
+  const editCount = useRef(0);
+  /** run ID → its latest edit, until that edit is saved */
+  const unsavedEdits = useRef(new Map<string, number>());
+
+  // load again when the user comes back, so this tab does not save over
+  // newer grades with old ones
   useEffect(() => {
-    fetchRuns()
-      .then(setData)
-      .catch((err) => setError(String(err)));
+    const load = async () => {
+      // a reload would drop edits that are only on the screen
+      if (unsavedEdits.current.size > 0) return;
+      const editsBefore = editCount.current;
+      try {
+        const loaded = await fetchRuns();
+        if (editCount.current !== editsBefore) return;
+        setData(loaded);
+        setError("");
+      } catch (err) {
+        setError(String(err));
+      }
+    };
+
+    load();
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
   }, []);
 
-  const saveGrade = (runId: string, grade: Grade) => {
+  const saveGrade = async (runId: string, grade: Grade) => {
+    const edit = ++editCount.current;
+    unsavedEdits.current.set(runId, edit);
     setData(
       (prev) => prev && { ...prev, grades: { ...prev.grades, [runId]: grade } }
     );
-    return putGrade(runId, grade);
+    await putGrade(runId, grade);
+    if (unsavedEdits.current.get(runId) === edit)
+      unsavedEdits.current.delete(runId);
   };
 
   // every mark counts the same, so this is not the average of the runs

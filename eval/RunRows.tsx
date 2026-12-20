@@ -175,13 +175,18 @@ interface RunRowsProps {
 
 /** one row for the run, one for its input, then one per recommended movie */
 export function RunRows({ run, grade, showDetails, onSave }: RunRowsProps) {
-  const [note, setNote] = useState(grade?.note ?? "");
+  /** the note while it is being edited, null = show the one in `grade` */
+  const [draft, setDraft] = useState<string | null>(null);
   const [saveError, setSaveError] = useState("");
+  const savedNote = grade?.note ?? "";
+  const note = draft ?? savedNote;
   const marks = grade?.marks ?? run.cards.map(() => null);
 
   const save = async (newMarks: Grade["marks"]) => {
     try {
-      await onSave({ marks: newMarks, note });
+      const saving = onSave({ marks: newMarks, note });
+      setDraft(null); // onSave has already put the note in `grade`
+      await saving;
       setSaveError("");
     } catch (err) {
       setSaveError(String(err));
@@ -195,7 +200,8 @@ export function RunRows({ run, grade, showDetails, onSave }: RunRowsProps) {
     );
 
   const saveNote = () => {
-    if (note !== (grade?.note ?? "")) save(marks);
+    // after a failed save, grade already has the new note, so try again anyway
+    if (saveError || note !== savedNote) save(marks);
   };
 
   return (
@@ -269,7 +275,7 @@ export function RunRows({ run, grade, showDetails, onSave }: RunRowsProps) {
               placeholder="Add a note"
               aria-label={`Note for run ${run.id}`}
               value={note}
-              onChange={(event) => setNote(event.target.value)}
+              onChange={(event) => setDraft(event.target.value)}
               onBlur={saveNote}
             />
           </td>
