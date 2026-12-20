@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 
 // same text as in server/utils/runLog.ts
 const RUN_LOG_PREFIX = "RUN_LOG ";
-const LOG_FILE = "logs/runs-v2.jsonl";
+const LOG_FILE = "logs/runs.jsonl";
 
 mkdirSync("logs", { recursive: true });
 
