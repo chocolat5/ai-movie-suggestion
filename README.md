@@ -3,7 +3,7 @@
 ## What to Watch: AI Movie Suggestion
 
 AI integrated Movie suggestion application.  
-Generate 5 - 6 movies based on your interests and taste.
+Generate 4 - 6 movies based on your interests and taste.
 
 ## Demo
 
@@ -12,7 +12,7 @@ It requires [Anthropic API key](https://console.anthropic.com/) and [TMDB Access
 
 ## Features
 
-- AI suggest 5 - 6 movies based on your interests
+- AI suggest 4 - 6 movies based on your interests
 - Integrated TMDB API for accurate suggestions and user friendly UI
 - Enhanced, card-based results with detailed insights and direct access to trailers
 
