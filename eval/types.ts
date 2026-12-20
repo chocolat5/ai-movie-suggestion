@@ -32,8 +32,20 @@ export interface BrokenLine {
   error: string;
 }
 
+/** o = matches the expectation, x = does not, - = cannot judge */
+export type Mark = "o" | "x" | "-";
+
+/** the grading of one run, saved in logs/grades.json under the run ID */
+export interface Grade {
+  /** one per card, in the same order. null = not graded yet */
+  marks: (Mark | null)[];
+  note: string;
+}
+
 export interface RunsResponse {
   /** newest first */
   runs: RunView[];
   brokenLines: BrokenLine[];
+  /** run ID → grade. Runs without a grade are not in here */
+  grades: Record<string, Grade>;
 }
