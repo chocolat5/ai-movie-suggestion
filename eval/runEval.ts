@@ -22,6 +22,8 @@ const PORT = "8788";
 const SERVER_START_TIMEOUT_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 120_000;
 const RUN_LOG_TIMEOUT_MS = 5_000;
+// this many in a row means that the problem is not the question
+const MAX_FAILURES_IN_A_ROW = 3;
 
 function readLimit(): number {
   const { values } = parseArgs({ options: { limit: { type: "string" } } });
@@ -156,20 +158,39 @@ const startedAt = new Date()
 const runsFile = `${EVAL_LOG_DIR}/${startedAt}-runs.jsonl`;
 mkdirSync(EVAL_LOG_DIR, { recursive: true });
 
+let savedCount = 0;
 let failedCount = 0;
+let failuresInARow = 0;
 for (const [index, evalCase] of cases.entries()) {
   const runLog = await runCase(evalCase, baseUrl, runLogs);
   // save after every question, so that stopping halfway keeps the earlier ones
   appendFileSync(runsFile, `${JSON.stringify(runLog)}\n`);
 
-  if (runLog.error) failedCount += 1;
+  savedCount += 1;
+  if (runLog.error) {
+    failedCount += 1;
+    failuresInARow += 1;
+  } else {
+    failuresInARow = 0;
+  }
+
   const result = runLog.error
     ? `FAILED ${runLog.error}`
     : `${runLog.cards?.length ?? 0} movies, ${(runLog.durationMs / 1000).toFixed(1)}s`;
   console.log(`[${index + 1}/${cases.length}] ${evalCase.id}: ${result}`);
+
+  if (failuresInARow === MAX_FAILURES_IN_A_ROW) {
+    console.log(`Stopped: ${MAX_FAILURES_IN_A_ROW} questions failed in a row`);
+    break;
+  }
 }
 
 console.log(
-  `Saved ${cases.length} runs (${failedCount} failed) to ${runsFile}`
+  `Saved ${savedCount} of ${cases.length} runs (${failedCount} failed) to ${runsFile}`
 );
+if (failedCount > 0) {
+  console.log(
+    "Do not compare this result with others. Fix the errors, then run all the questions again."
+  );
+}
 process.exit();
