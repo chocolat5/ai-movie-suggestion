@@ -1,9 +1,17 @@
 // Dev-only API for the run viewer. It runs inside the Vite dev server,
 // which is Node, so it can read and write local files (the browser and the Worker cannot).
 //
-// GET /eval-api/runs          → the runs in logs/runs.jsonl and their grades
-// PUT /eval-api/grades/:runId → save the grade of one run to logs/grades.json
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+// GET /eval-api/runs          → the runs of one file, their grades and the list of files
+// PUT /eval-api/grades/:runId → save the grade of one run
+//
+// Both take ?file=, a name from the list. Without it: logs/runs.jsonl
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { resolve } from "node:path";
@@ -11,10 +19,34 @@ import { json } from "node:stream/consumers";
 import type { Plugin } from "vite";
 
 import type { RunLog } from "../server/types";
-import type { Grade, RunsResponse, RunView } from "./types";
+import type { Grade, RunFileInfo, RunsResponse, RunView } from "./types";
 
-// set EVAL_LOG_DIR to try the viewer with a copy of the logs
-const LOG_DIR = process.env.EVAL_LOG_DIR ?? "logs";
+const LOG_DIR = "logs";
+const DEFAULT_FILE = "runs.jsonl";
+
+/**
+ * the files the viewer can open, as paths inside logs/
+ * logs/archive is left out: its runs have an older shape
+ */
+function listRunFiles(logDir: string): RunFileInfo[] {
+  const evalDir = resolve(logDir, "eval");
+  const evalFiles = existsSync(evalDir)
+    ? readdirSync(evalDir).filter((name) => name.endsWith("-runs.jsonl"))
+    : [];
+  // the names start with the date, so this is newest first
+  evalFiles.sort().reverse();
+
+  return [
+    DEFAULT_FILE,
+    ...evalFiles.map((name) => `eval/${name}`),
+    "dummy/runs.jsonl",
+  ]
+    .filter((name) => existsSync(resolve(logDir, name)))
+    .map((name) => {
+      const lines = readFileSync(resolve(logDir, name), "utf8").split("\n");
+      return { name, runCount: lines.filter((line) => line.trim()).length };
+    });
+}
 
 /** throws when the line is not JSON or is not a run */
 function parseRun(line: string): RunView {
@@ -112,19 +144,33 @@ export function evalApiPlugin(): Plugin {
     name: "eval-api",
     apply: "serve", // `pnpm dev` only, never in `pnpm build`
     configureServer(server) {
-      const runsFile = resolve(server.config.root, LOG_DIR, "runs.jsonl");
-      const gradesFile = resolve(server.config.root, LOG_DIR, "grades.json");
+      const logDir = resolve(server.config.root, LOG_DIR);
 
       server.middlewares.use("/eval-api", async (req, res) => {
         try {
-          if (req.method === "GET" && req.url === "/runs") {
+          const url = new URL(req.url ?? "/", "http://localhost");
+          const file = url.searchParams.get("file") ?? DEFAULT_FILE;
+          const files = listRunFiles(logDir);
+          // only names from the list, so that "../" cannot leave logs/
+          if (
+            file !== DEFAULT_FILE &&
+            !files.some(({ name }) => name === file)
+          ) {
+            sendJson(res, 404, { error: `unknown file: ${file}` });
+            return;
+          }
+          const runsFile = resolve(logDir, file);
+          // the grades are next to the runs: X-runs.jsonl → X-grades.json
+          const gradesFile = runsFile.replace(/runs\.jsonl$/, "grades.json");
+
+          if (req.method === "GET" && url.pathname === "/runs") {
             const { runs, brokenLines } = await readRuns(runsFile);
             const grades = readGrades(gradesFile);
-            sendJson(res, 200, { runs, brokenLines, grades });
+            sendJson(res, 200, { files, runs, brokenLines, grades });
             return;
           }
 
-          const runId = req.url?.match(/^\/grades\/([^/]+)$/)?.[1];
+          const runId = url.pathname.match(/^\/grades\/([^/]+)$/)?.[1];
           if (req.method === "PUT" && runId) {
             const { runs } = await readRuns(runsFile);
             const run = runs.find((run) => run.id === runId);
