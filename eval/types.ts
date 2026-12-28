@@ -61,7 +61,15 @@ export interface Grade {
   note: string;
 }
 
+/** a file of runs that the viewer can open */
+export interface RunFileInfo {
+  /** the path inside logs/, like "eval/2026-12-28_153000-runs.jsonl" */
+  name: string;
+  runCount: number;
+}
+
 export interface RunsResponse {
+  files: RunFileInfo[];
   /** newest first */
   runs: RunView[];
   brokenLines: BrokenLine[];

@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 import styled from "@emotion/styled";
 
-import { fetchRuns, putGrade } from "./api";
+import { fetchRuns, openFile, putGrade } from "./api";
 import { getPassRate } from "./passRate";
 import rules from "./rules.md?raw";
+import { RunFileList } from "./RunFileList";
 import { RunRows } from "./RunRows";
 import type { Grade, RunsResponse } from "./types";
 
@@ -134,6 +135,8 @@ export function EvalApp() {
           Show movies and notes
         </label>
       </StyledHeader>
+
+      {data && <RunFileList files={data.files} openFile={openFile} />}
 
       <StyledRules>
         <summary>How to grade</summary>
