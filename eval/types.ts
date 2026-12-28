@@ -5,6 +5,21 @@ export interface RunMovie {
   year: number;
 }
 
+export interface EvalCaseMovie extends RunMovie {
+  /** the TMDb ID. Only this is sent to the app, title and year are for people */
+  id: number;
+}
+
+/** one question of the eval set (eval/cases.ts) */
+export interface EvalCase {
+  /** the ID of the run it came from, or any new unique name */
+  id: string;
+  /** 1 to 5 movies, as in the app */
+  movies: EvalCaseMovie[];
+  /** a recommended movie passes when it matches all of this */
+  expectation: string;
+}
+
 export interface RunCard extends RunMovie {
   posterPath: string;
 }
