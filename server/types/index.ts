@@ -94,6 +94,8 @@ export interface ChatRequest {
   browserLang: string;
   /** logged only, never sent to Claude */
   expectation: string;
+  /** logged only: the `id` in eval/cases.ts. Runs made in the app do not have it */
+  caseId?: string;
 }
 
 export interface SearchMovies {
