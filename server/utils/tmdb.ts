@@ -1,12 +1,14 @@
 import type {
   MovieDetails,
   MovieDetailsResult,
+  MovieNames,
   SearchMovies,
   TmdbMovieDetails,
+  TmdbMovieNames,
   TmdbSearchResponse,
   TmdbVideosResponse,
 } from "../types";
-import { getGenreNames } from "./genres";
+import { getGenreNames } from "./genres.ts";
 
 const baseURL = "https://api.themoviedb.org/3";
 const options = {
@@ -113,6 +115,57 @@ function toMovieDetails(json: TmdbMovieDetails): MovieDetails {
     voteCount: json.vote_count,
     // the same festival can be listed for several countries
     premieres: [...new Set(premieres)].slice(0, MAX_PREMIERES),
+  };
+}
+
+/**
+ * only for compareMovie. Not part of getMovieDetails, because everything in
+ * there is given to Claude
+ * null = TMDB could not return this movie
+ */
+export async function getMovieNames(
+  id: number,
+  token: string
+): Promise<MovieNames | null> {
+  const url = `${baseURL}/movie/${id}?language=en-US&append_to_response=alternative_titles,release_dates`;
+
+  try {
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        ...options.headers,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!res.ok) {
+      throw new Error("Internal Error");
+    }
+
+    return toMovieNames((await res.json()) as TmdbMovieNames);
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+function toMovieNames(json: TmdbMovieNames): MovieNames {
+  // release_date leaves out festivals, so look for the first date of any kind
+  const [firstDate] = json.release_dates.results
+    .flatMap((country) => country.release_dates)
+    .map((release) => release.release_date)
+    .sort();
+  const years = [json.release_date, firstDate]
+    .filter(Boolean)
+    .map((date) => new Date(date).getUTCFullYear());
+
+  return {
+    titles: [
+      json.title,
+      json.original_title,
+      ...json.alternative_titles.titles.map((alternative) => alternative.title),
+    ],
+    years: [...new Set(years)],
   };
 }
 
