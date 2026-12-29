@@ -3,6 +3,8 @@ import type {
   MovieDetailsResult,
   SearchMovies,
   TmdbMovieDetails,
+  TmdbSearchResponse,
+  TmdbVideosResponse,
 } from "../types";
 import { getGenreNames } from "./genres";
 
@@ -38,15 +40,13 @@ export async function searchMovies(
       throw new Error("Internal Error");
     }
 
-    const json = await res.json();
-    const tempData = json.results;
+    const json = (await res.json()) as TmdbSearchResponse;
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    response = tempData.map((r: any) => ({
+    response = json.results.map((r) => ({
       id: r.id,
       title: r.title,
       year: r.release_date ? new Date(r.release_date).getFullYear() : 0,
-      posterPath: r.poster_path,
+      posterPath: r.poster_path ?? "",
       originalLanguage: r.original_language,
       genres: getGenreNames(r.genre_ids),
     }));
@@ -77,7 +77,7 @@ export async function getMovieDetails(
       throw new Error("Internal Error");
     }
 
-    const json = await res.json();
+    const json = (await res.json()) as TmdbMovieDetails;
 
     return { ok: res.ok, detail: toMovieDetails(json) };
   } catch (err) {
@@ -132,11 +132,9 @@ export async function getTrailer(id: number, token: string): Promise<string> {
       throw new Error("Internal Error");
     }
 
-    const json = await res.json();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const videos = json.results as any[];
+    const json = (await res.json()) as TmdbVideosResponse;
 
-    const trailer = videos.find(
+    const trailer = json.results.find(
       (v) => v.site === "YouTube" && v.type === "Trailer" && v.official === true
     );
 
