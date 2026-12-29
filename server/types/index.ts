@@ -42,6 +42,32 @@ export interface MovieDetailsResult {
 }
 
 /**
+ * response of TMDB /search/movie, only the fields we use
+ */
+export interface TmdbSearchResponse {
+  results: {
+    id: number;
+    title: string;
+    release_date?: string;
+    poster_path: string | null;
+    original_language: string;
+    genre_ids: number[];
+  }[];
+}
+
+/**
+ * response of TMDB /movie/{id}/videos, only the fields we use
+ */
+export interface TmdbVideosResponse {
+  results: {
+    key: string;
+    site: string;
+    type: string;
+    official: boolean;
+  }[];
+}
+
+/**
  * response of TMDB /movie/{id}, only the fields we use
  */
 export interface TmdbMovieDetails {
