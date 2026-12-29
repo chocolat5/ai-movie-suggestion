@@ -23,6 +23,7 @@ export function createRunLog(
     searches: [],
     claudeOutput: null,
     cards: null,
+    excluded: [],
     error: null,
     durationMs: 0,
   };
