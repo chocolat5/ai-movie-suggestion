@@ -111,6 +111,21 @@ app.post("/api/chat", async (c) => {
 
   const startTime = Date.now();
 
+  const callClaude = async (messages: Anthropic.MessageParam[]) => {
+    const callStart = Date.now();
+    const response = await ai.messages.create({
+      model,
+      max_tokens: maxTokens,
+      tools: [recommendationsTool],
+      tool_choice: { type: "tool", name: "movie_recommendations" },
+      system: [{ type: "text", text: recommendPrompt }],
+      messages,
+    });
+    runLog.claudeCalls.push(toClaudeCallLog(response, Date.now() - callStart));
+
+    return response.content.find((block) => block.type === "tool_use");
+  };
+
   try {
     const results = await Promise.all(
       movieIds.map((id) => getMovieDetails(id, c.env.TMDB_ACCESS_TOKEN))
@@ -126,21 +141,9 @@ app.post("/api/chat", async (c) => {
       { role: "user", content: JSON.stringify(runLog.movies) },
     ];
 
-    // create response
-    const callStart = Date.now();
-    const response = await ai.messages.create({
-      model,
-      max_tokens: maxTokens,
-      tools: [recommendationsTool],
-      tool_choice: { type: "tool", name: "movie_recommendations" },
-      system: [{ type: "text", text: recommendPrompt }],
-      messages,
-    });
-    runLog.claudeCalls.push(toClaudeCallLog(response, Date.now() - callStart));
-
     // extract the tool input as structured JSON
-    const toolUse = response.content.find((block) => block.type === "tool_use");
-    if (toolUse && toolUse.type === "tool_use") {
+    const toolUse = await callClaude(messages);
+    if (toolUse) {
       // output before format
       runLog.claudeOutput = toolUse.input;
       const aiData = toolUse.input as {
@@ -170,10 +173,43 @@ app.post("/api/chat", async (c) => {
       );
       runLog.searches.push(...recommendations.searches);
 
-      const { cards, excluded } = excludeMovies(
-        recommendations.cards,
-        movieIds
-      );
+      let { cards, excluded } = excludeMovies(recommendations.cards, movieIds);
+
+      // too few movies left: ask Claude once more
+      if (cards.length < RECOMMEND_MIN_NUM) {
+        const titles = new Set(
+          [...runLog.movies, ...aiData.recommendations].map(
+            (movie) => movie.title
+          )
+        );
+
+        try {
+          const secondToolUse = await callClaude([
+            ...messages,
+            {
+              role: "user",
+              content: `Do not recommend any of these movies: ${[...titles].join(", ")}`,
+            },
+          ]);
+          const secondData = secondToolUse?.input as {
+            recommendations: AIRecommendation[];
+          };
+          const more = await enrichRecommendations(
+            secondData.recommendations,
+            c.env.TMDB_ACCESS_TOKEN
+          );
+          runLog.searches.push(...more.searches);
+
+          // the first cards come first, so they are the ones that stay
+          const merged = excludeMovies([...cards, ...more.cards], movieIds);
+          cards = merged.cards.slice(0, RECOMMEND_MAX_NUM);
+          excluded = [...excluded, ...merged.excluded];
+        } catch (err) {
+          // go on with the movies left from the first call
+          console.error("The second Claude call failed:", err);
+        }
+      }
+
       runLog.cards = cards;
       runLog.excluded = excluded;
 
