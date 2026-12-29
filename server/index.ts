@@ -8,6 +8,7 @@ import {
   recommendationsTool,
 } from "./tools/recommendations";
 import type { AIRecommendation, Bindings, ChatRequest } from "./types";
+import { excludeMovies } from "./utils/excludeMovies";
 import { enrichRecommendations } from "./utils/helpers";
 import { createRunLog, emitRunLog, toClaudeCallLog } from "./utils/runLog";
 import { getMovieDetails, searchMovies } from "./utils/tmdb";
@@ -167,11 +168,23 @@ app.post("/api/chat", async (c) => {
         aiData.recommendations,
         c.env.TMDB_ACCESS_TOKEN
       );
-      runLog.cards = recommendations.cards;
       runLog.searches.push(...recommendations.searches);
+
+      const { cards, excluded } = excludeMovies(
+        recommendations.cards,
+        movieIds
+      );
+      runLog.cards = cards;
+      runLog.excluded = excluded;
+
+      if (cards.length === 0) {
+        runLog.error = "No movies left to recommend";
+        return c.json({ error: "Failed to generate recommendations" }, 500);
+      }
+
       return c.json({
         introText: aiData.introText,
-        recommendations: recommendations.cards,
+        recommendations: cards,
       });
     }
 
