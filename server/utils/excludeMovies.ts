@@ -18,8 +18,11 @@ export function excludeMovies(
       continue;
     }
 
-    // id 0 = not found on TMDB, so two of them can be different movies
-    if (id !== 0 && kept.some((keptCard) => keptCard.id === id)) {
+    // id 0 = not found on TMDB, so compare the titles too
+    const isDuplicate = kept.some(
+      (keptCard) => keptCard.id === id && (id !== 0 || keptCard.title === title)
+    );
+    if (isDuplicate) {
       excluded.push({ id, title, reason: "duplicate" });
       continue;
     }
