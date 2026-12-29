@@ -28,5 +28,10 @@
     }
   },
   "include": ["src", "eval"],
-  "exclude": ["eval/apiPlugin.ts", "eval/runEval.ts"]
+  "exclude": [
+    "eval/apiPlugin.ts",
+    "eval/checkRun.test.ts",
+    "eval/runCheck.ts",
+    "eval/runEval.ts"
+  ]
 }

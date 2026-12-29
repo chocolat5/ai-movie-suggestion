@@ -21,5 +21,11 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["vite.config.ts", "eval/apiPlugin.ts", "eval/runEval.ts"]
+  "include": [
+    "vite.config.ts",
+    "eval/apiPlugin.ts",
+    "eval/checkRun.test.ts",
+    "eval/runCheck.ts",
+    "eval/runEval.ts"
+  ]
 }
