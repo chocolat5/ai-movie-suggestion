@@ -140,6 +140,16 @@ export interface SearchLog {
 }
 
 /**
+ * a recommended movie that was not shown to the user
+ * selected: the user selected it / duplicate: it was already recommended
+ */
+export interface ExcludedMovie {
+  id: number;
+  title: string;
+  reason: "selected" | "duplicate";
+}
+
+/**
  * one Claude call
  */
 export interface ClaudeCallLog {
@@ -168,6 +178,7 @@ export interface RunLog {
   searches: SearchLog[];
   claudeOutput: unknown;
   cards: Recommendation[] | null;
+  excluded: ExcludedMovie[];
   error: string | null;
   durationMs: number;
 }
