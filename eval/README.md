@@ -12,10 +12,33 @@
 
    最初の2問だけ試す時は `pnpm eval:run --limit 2`
 
-2. `pnpm dev` を動かし、Run Viewer（http://localhost:5173/eval/）を開く
-3. 上のリンクから結果のファイルを選び、[rules.md](rules.md) のルールで採点する
+2. 結果のファイルを自動でチェックする
 
-流すたびに Claude API の料金がかかる。プロンプト、モデル、`max_tokens` を変えた時だけ流す。
+   ```bash
+   pnpm eval:check logs/eval/<日時>-runs.jsonl
+   ```
+
+3. `pnpm dev` を動かし、Run Viewer（http://localhost:5173/eval/）を開く
+4. 上のリンクから結果のファイルを選び、[rules.md](rules.md) のルールで採点する
+
+`pnpm eval:run` は、流すたびに Claude API の料金がかかる。プロンプト、モデル、`max_tokens` を変えた時だけ流す。
+`pnpm eval:check` は TMDb に聞くだけなので、何度流してもよい。
+
+## 自動チェックの見方
+
+Claude が答えたタイトルと年を、カードに出た映画の TMDb のデータと比べる。
+タイトルは原題と別名も、年は最初の上映（映画祭など）の年も「合う」とする。
+
+| 表示                      | 意味                                                       |
+| ------------------------- | ---------------------------------------------------------- |
+| `Failed run`              | エラーで推薦が出なかった                                   |
+| `Wrong number of movies`  | 4〜6本でない                                               |
+| `Not found on TMDb`       | 検索で0件。実在しない映画のほか、つづり違いやドラマも入る  |
+| `Different movie`         | タイトルも年も合わない（カードの取り違え）                 |
+| `Look at it yourself`     | 片方だけ合う。コードでは決められないので、人が見て判断する |
+| `Movie the user selected` | 入力した映画が混ざっている                                 |
+| `Same movie twice`        | 同じ映画が2回出ている                                      |
+| `Not checked`             | TMDb から取れなかった。もう一度流す                        |
 
 ## 結果の保存先
 
@@ -34,13 +57,14 @@
 
 ## ファイル
 
-| 目的           | ファイル                                                                                       |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| 評価セット     | `cases.ts`（質問）、`rules.md`（採点のルール）                                                 |
-| 流す           | `runEval.ts`                                                                                   |
-| 画面           | `index.html`、`main.tsx`、`EvalApp.tsx`、`RunFileList.tsx`、`RunRows.tsx`、`passRate.ts`       |
-| 画面とファイル | `api.ts`（画面から読み書きを頼む）、`apiPlugin.ts`（Vite の中で `logs/` のファイルを読み書き） |
-| 共通の型       | `types.ts`                                                                                     |
+| 目的           | ファイル                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| 評価セット     | `cases.ts`（質問）、`rules.md`（採点のルール）                                                        |
+| 流す           | `runEval.ts`                                                                                          |
+| 自動チェック   | `runCheck.ts`（流す）、`checkRun.ts`（ルール）、`../server/utils/compareMovie.ts`（同じ映画かの判定） |
+| 画面           | `index.html`、`main.tsx`、`EvalApp.tsx`、`RunFileList.tsx`、`RunRows.tsx`、`passRate.ts`              |
+| 画面とファイル | `api.ts`（画面から読み書きを頼む）、`apiPlugin.ts`（Vite の中で `logs/` のファイルを読み書き）        |
+| 共通の型       | `types.ts`                                                                                            |
 
-`runEval.ts` と `apiPlugin.ts` は Node で動き、ほかはブラウザで動く。
+`runEval.ts`、`runCheck.ts`、`apiPlugin.ts` は Node で動き、ほかはブラウザで動く。
 Node で動くファイルを足す時は、`tsconfig.node.json` の `include` と `tsconfig.app.json` の `exclude` の両方に書く。

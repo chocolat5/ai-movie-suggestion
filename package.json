@@ -12,7 +12,8 @@
     "format": "prettier --write '{src,server,scripts,eval}/**/*.{ts,tsx,js,mjs,jsx,json,css,md}'",
     "check": "pnpm lint && pnpm format --check",
     "dev:api": "wrangler dev --local | node scripts/saveRuns.mjs",
-    "eval:run": "node eval/runEval.ts"
+    "eval:run": "node eval/runEval.ts",
+    "eval:check": "node --env-file=.dev.vars eval/runCheck.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
